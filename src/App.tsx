@@ -155,6 +155,13 @@ export default function App() {
     }
   };
 
+  const seekSelectedClip = (value: number) => {
+    if (!selected || selected.kind !== "video") return;
+    const safeTime = Math.min(selected.trimEnd, Math.max(selected.trimStart, value));
+    if (videoRef.current) videoRef.current.currentTime = safeTime;
+    setCurrentTime(safeTime);
+  };
+
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
@@ -238,6 +245,11 @@ export default function App() {
           <section className="timeline">
             <div className="timeline-header"><div className="timeline-title"><span>Timeline</span><span className="timeline-duration">{durationLabel}</span></div><div className="timeline-actions"><button className="subtle-icon"><Undo2 size={15} /></button><button className="subtle-icon"><Redo2 size={15} /></button><button className="subtle-icon" onClick={splitSelectedClip} disabled={!selected || selected.kind !== "video"} title="Split selected clip at preview position"><Scissors size={15} /></button><button className="zoom-button">−</button><span>100%</span><button className="zoom-button">+</button></div></div>
             <div className="ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
+            {selected?.kind === "video" && <div className="timeline-scrubber">
+              <span>Playhead</span>
+              <input aria-label="Seek within selected clip" type="range" min={selected.trimStart} max={Math.max(selected.trimStart + 0.1, selected.trimEnd)} step="0.05" value={Math.min(selected.trimEnd, Math.max(selected.trimStart, currentTime))} onPointerDown={() => { if (videoRef.current) videoRef.current.pause(); setPlaying(false); }} onChange={(e) => seekSelectedClip(Number(e.target.value))} />
+              <strong>{formatTime(Math.max(0, currentTime - selected.trimStart))}</strong>
+            </div>}
             <div className="track-row"><div className="track-label"><Film size={15} /><span>Video</span></div><div className="track-content">
               {clips.length ? clips.map((clip) => (
                 <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip selected" : "timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px` }}>
