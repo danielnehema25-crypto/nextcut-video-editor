@@ -17,6 +17,17 @@ type MediaClip = {
   file: File;
 };
 
+const openProjectDatabase = (): Promise<IDBDatabase> => new Promise((resolve, reject) => {
+  const request = indexedDB.open("nextcut-projects", 2);
+  request.onupgradeneeded = () => {
+    const db = request.result;
+    if (!db.objectStoreNames.contains("projects")) db.createObjectStore("projects");
+  };
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+  request.onblocked = () => reject(new Error("Project storage is busy. Close other NextCut tabs and try again."));
+});
+
 const formatTime = (seconds: number) => {
   if (!Number.isFinite(seconds)) return "00:00";
   const mins = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -234,12 +245,7 @@ export default function App() {
           blob: clip.file,
         }))),
       };
-      const request = indexedDB.open("nextcut-projects", 1);
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        request.onupgradeneeded = () => request.result.createObjectStore("projects");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
+      const db = await openProjectDatabase();
       await new Promise<void>((resolve, reject) => {
         const tx = db.transaction("projects", "readwrite");
         tx.objectStore("projects").put(payload, "autosave");
@@ -256,12 +262,7 @@ export default function App() {
 
   const loadProject = async () => {
     try {
-      const request = indexedDB.open("nextcut-projects", 1);
-      const db = await new Promise<IDBDatabase>((resolve, reject) => {
-        request.onupgradeneeded = () => request.result.createObjectStore("projects");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
+      const db = await openProjectDatabase();
       const payload = await new Promise<any>((resolve, reject) => {
         const tx = db.transaction("projects", "readonly");
         const get = tx.objectStore("projects").get("autosave");
