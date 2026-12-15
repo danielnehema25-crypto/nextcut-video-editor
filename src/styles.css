@@ -48,7 +48,7 @@ button{color:inherit;cursor:pointer}
 .preview-empty h2{font:600 18px 'Space Grotesk';color:#e5e2eb;margin:0 0 7px}.preview-empty p{font-size:11px;margin:0 0 17px}.primary-button{margin:auto}
 .playback-bar{height:53px;flex-shrink:0;border-top:1px solid #292830;border-bottom:1px solid #292830;display:flex;align-items:center;justify-content:space-between;padding:0 17px;color:#9c9aa6;font-size:10px}
 .playback-left,.playback-center,.playback-right{display:flex;align-items:center;gap:10px}.round-play{width:30px;height:30px;border-radius:50%;border:0;background:#a78bfa;color:#181320;display:grid;place-items:center}.round-play:disabled{opacity:.35;cursor:not-allowed}.time-readout{font-variant-numeric:tabular-nums;color:#d0cdd7}.time-readout i{color:#777;margin:0 4px;font-style:normal}.muted{color:#ed8e8e}
-.timeline{height:240px;flex-shrink:0;background:#17171c;border-top:1px solid #2b2a32;padding:0 15px 10px;overflow:auto}
+.timeline{height:490px;flex-shrink:0;background:#17171c;border-top:1px solid #2b2a32;padding:0 15px 10px;overflow:auto}
 .timeline-header{height:43px;display:flex;align-items:center;justify-content:space-between}.timeline-title{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:600}.timeline-duration{font-size:10px;color:#777581;font-weight:400}.timeline-actions{display:flex;align-items:center;gap:7px;color:#8d8b96;font-size:10px}
 .zoom-button{width:20px;height:20px;border:1px solid #383741;border-radius:4px;background:#222128;color:#bdbac7}
 .ruler{height:23px;margin-left:77px;display:flex;justify-content:space-between;color:#777581;font-size:9px;border-bottom:1px solid #34333b;padding:4px 5px}
@@ -68,7 +68,7 @@ button{color:inherit;cursor:pointer}
 .inspector-footer{border-top:1px solid #2b2a32;padding:13px;display:flex;align-items:center;gap:8px;color:#9b85d0;font-size:9px}
 .statusbar{height:25px;flex-shrink:0;border-top:1px solid #2a2930;background:#151519;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#777581;font-size:9px}.statusbar>span:first-child{display:flex;align-items:center;gap:7px}.status-dot{width:6px;height:6px;border-radius:50%;background:#70c99a}
 @media(max-width:1050px){.workspace{grid-template-columns:210px minmax(350px,1fr)}.right-panel{display:none}}
-@media(max-width:700px){.app-shell{height:auto;min-height:100vh;overflow:visible}.topbar{padding:0 10px}.settings-button{display:none}.workspace{display:flex;flex-direction:column}.left-panel{order:2;border-right:0;border-top:1px solid #2b2a32;min-height:260px}.editor-main{order:1;min-height:620px}.right-panel{display:none}.preview-stage{min-height:300px}.timeline{height:220px}.project-title{font-size:11px}.statusbar{position:sticky;bottom:0}}
+@media(max-width:700px){.app-shell{height:auto;min-height:100vh;overflow:visible}.topbar{padding:0 10px}.settings-button{display:none}.workspace{display:flex;flex-direction:column}.left-panel{order:2;border-right:0;border-top:1px solid #2b2a32;min-height:260px}.editor-main{order:1;min-height:620px}.right-panel{display:none}.preview-stage{min-height:300px}.timeline{height:490px}.project-title{font-size:11px}.statusbar{position:sticky;bottom:0}}
 
 .trim-control{margin:13px 0 15px}
 .trim-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;color:#aaa7b3;font-size:10px}
@@ -113,3 +113,5 @@ button{color:inherit;cursor:pointer}
 
 
 .transform-tools{margin:14px 0 10px;padding:11px 9px;background:#201f26;border:1px solid #34313e;border-radius:7px}.transform-tools .inspector-section-title{margin:0 0 10px}.transform-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.transform-buttons button{padding:7px 5px;border:1px solid #403b4b;border-radius:5px;background:#292631;color:#c8bfd8;font-size:9px}.transform-buttons button:last-child{grid-column:1/-1;color:#d7c7ff;border-color:#66518f}
+
+.track-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0 14px}.track-picker button{padding:7px 3px;border:1px solid #403b4b;border-radius:5px;background:#292631;color:#c8bfd8;font-size:9px}.track-picker button.active{border-color:#a78bfa;background:#393047;color:#e4d8ff}
