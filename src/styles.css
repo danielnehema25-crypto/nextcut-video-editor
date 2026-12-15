@@ -101,3 +101,12 @@ button{color:inherit;cursor:pointer}
 .text-setting-label strong{color:#d8cafa}
 .clear-overlay{padding:8px;border:1px solid #4b405f;border-radius:5px;background:#292333;color:#c9b7f3;font-size:10px}
 .text-tool-note{margin:2px 0;color:#777581;line-height:1.5}
+
+.audio-tools .import-card{margin-top:0}
+.audio-library-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px 8px;border:1px solid transparent;border-radius:5px;background:transparent;color:#aaa7b3;text-align:left;font-size:10px}
+.audio-library-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.audio-library-item.chosen{border-color:#65518f;background:#282333;color:#d7c8fa}
+.speed-control{padding:10px 9px;background:#201f26;border:1px solid #34313e;border-radius:6px}
+.speed-presets{display:flex;gap:6px;margin-top:10px}
+.speed-presets button{flex:1;padding:6px 2px;border:1px solid #393642;border-radius:4px;background:#292831;color:#aaa7b3;font-size:9px}
+.speed-presets button.active{border-color:#9b7bf4;background:#302840;color:#d6c6ff}
