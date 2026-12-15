@@ -334,10 +334,31 @@ export default function App() {
       stopTimelinePlayback();
       return;
     }
-    const from = selected
-      ? Math.max(0, selected.timelineStart + currentTime - selected.trimStart)
-      : 0;
+    const from = timelineTime > 0 ? timelineTime : (selected ? Math.max(0, selected.timelineStart + currentTime - selected.trimStart) : 0);
     await startTimelinePlayback(from);
+  };
+
+  const seekTimeline = (value: number) => {
+    const safeTime = Math.max(0, Math.min(totalDuration, value));
+    if (mixFrameRef.current !== null) stopTimelinePlayback();
+    timelineClockRef.current = safeTime;
+    setTimelineTime(safeTime);
+    if (selected) {
+      const local = selected.trimStart + safeTime - selected.timelineStart;
+      if (safeTime >= selected.timelineStart && safeTime < selected.timelineStart + selected.duration) {
+        const clamped = Math.min(selected.trimEnd, Math.max(selected.trimStart, local));
+        setCurrentTime(clamped);
+        if (selected.kind === "video" && videoRef.current) videoRef.current.currentTime = clamped;
+        if (selected.kind === "audio" && audioRef.current) audioRef.current.currentTime = clamped;
+      }
+    }
+    clips.filter((clip) => clip.kind === "video").forEach((clip) => {
+      const video = videoTrackRefs.current[clip.id];
+      if (!video) return;
+      if (safeTime >= clip.timelineStart && safeTime < clip.timelineStart + clip.duration) {
+        video.currentTime = Math.min(clip.trimEnd, clip.trimStart + safeTime - clip.timelineStart);
+      } else video.pause();
+    });
   };
 
   const seekSelectedClip = (value: number) => {
@@ -584,17 +605,17 @@ export default function App() {
             )}
           </div>
           <div className="playback-bar">
-            <div className="playback-left"><button className="round-play" onClick={togglePlayback} disabled={!selected || selected.kind === "image"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button><span className="time-readout">{selected ? formatTime(Math.max(0, currentTime - selected.trimStart)) : "00:00"} <i>/</i> {selected ? formatTime(selected.duration) : "00:00"}</span></div>
+            <div className="playback-left"><button className="round-play" onClick={togglePlayback} disabled={!clips.length}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button><span className="time-readout">{selected ? formatTime(Math.max(0, currentTime - selected.trimStart)) : "00:00"} <i>/</i> {selected ? formatTime(selected.duration) : "00:00"}</span></div>
             <div className="playback-center"><button className="subtle-icon" onClick={() => { const start = selected?.trimStart ?? 0; if (videoRef.current) videoRef.current.currentTime = start; if (audioRef.current) audioRef.current.currentTime = start; setCurrentTime(start); }}><Undo2 size={16} /></button><span>{selectedIndex >= 0 ? `Clip ${selectedIndex + 1} of ${clips.length}` : "No clip selected"}</span></div>
             <div className="playback-right"><button className={muted ? "subtle-icon muted" : "subtle-icon"} onClick={() => setMuted(!muted)}><Volume2 size={17} /></button><button className="subtle-icon"><Gauge size={17} /></button></div>
           </div>
           <section className="timeline">
             <div className="timeline-header"><div className="timeline-title"><span>Timeline</span><span className="timeline-duration">{durationLabel}</span></div><div className="timeline-actions"><button className="subtle-icon" onClick={undo} disabled={!undoStack.current.length} title="Undo"><Undo2 size={15} /></button><button className="subtle-icon" onClick={redo} disabled={!redoStack.current.length} title="Redo"><Redo2 size={15} /></button><button className="subtle-icon" onClick={splitSelectedClip} disabled={!selected || selected.kind !== "video"} title="Split selected clip at preview position"><Scissors size={15} /></button><button className="zoom-button">−</button><span>100%</span><button className="zoom-button">+</button></div></div>
             <div className="ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
-            {selected && selected.kind !== "image" && <div className="timeline-scrubber">
+            {totalDuration > 0 && <div className="timeline-scrubber">
               <span>Playhead</span>
-              <input aria-label="Seek within selected clip" type="range" min={selected.trimStart} max={Math.max(selected.trimStart + 0.1, selected.trimEnd)} step="0.05" value={Math.min(selected.trimEnd, Math.max(selected.trimStart, currentTime))} onPointerDown={() => { if (videoRef.current) videoRef.current.pause(); setPlaying(false); }} onChange={(e) => seekSelectedClip(Number(e.target.value))} />
-              <strong>{formatTime(Math.max(0, currentTime - selected.trimStart))}</strong>
+              <input aria-label="Seek across timeline" type="range" min={0} max={Math.max(0.1, totalDuration)} step="0.05" value={Math.min(totalDuration, timelineTime)} onPointerDown={() => { if (mixFrameRef.current !== null) stopTimelinePlayback(); }} onChange={(e) => seekTimeline(Number(e.target.value))} />
+              <strong>{formatTime(timelineTime)}</strong>
             </div>}
             {[0, 1, 2].map((trackIndex) => (
               <div className="track-row" key={`video-track-${trackIndex}`}>
