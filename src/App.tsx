@@ -94,11 +94,33 @@ export default function App() {
   };
 
   const removeClip = (id: string) => {
-    const clip = clips.find((item) => item.id === id);
-    if (clip) URL.revokeObjectURL(clip.url);
     const next = clips.filter((item) => item.id !== id);
+    const clip = clips.find((item) => item.id === id);
+    if (clip && !next.some((item) => item.url === clip.url)) URL.revokeObjectURL(clip.url);
     setClips(next);
     if (selectedId === id) setSelectedId(next[0]?.id ?? null);
+  };
+
+  const splitSelectedClip = () => {
+    if (!selected || selected.kind !== "video") return;
+    const splitPoint = currentTime;
+    if (splitPoint <= selected.trimStart + 0.1 || splitPoint >= selected.trimEnd - 0.1) {
+      alert("Move the playhead inside the selected clip before splitting.");
+      return;
+    }
+    const left: MediaClip = { ...selected, id: crypto.randomUUID(), trimEnd: splitPoint, duration: splitPoint - selected.trimStart };
+    const right: MediaClip = { ...selected, id: crypto.randomUUID(), trimStart: splitPoint, duration: selected.trimEnd - splitPoint };
+    setClips((items) => {
+      const index = items.findIndex((item) => item.id === selected.id);
+      if (index < 0) return items;
+      const next = [...items];
+      next.splice(index, 1, left, right);
+      return next;
+    });
+    setSelectedId(right.id);
+    setCurrentTime(splitPoint);
+    setPlaying(false);
+    if (videoRef.current) { videoRef.current.pause(); videoRef.current.currentTime = splitPoint; }
   };
 
   const reorder = (targetId: string) => {
@@ -201,7 +223,7 @@ export default function App() {
             {selected ? (
               <div className="preview-frame">
                 {selected.kind === "video" ? (
-                  <video ref={videoRef} key={selected.id} src={selected.url} muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; setPlaying(false); } else setCurrentTime(time); }} onEnded={() => setPlaying(false)} />
+                  <video ref={videoRef} key={selected.id} src={selected.url} muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; setPlaying(false); } else setCurrentTime(time); }} onEnded={() => setPlaying(false)} />
                 ) : <img src={selected.url} alt={selected.name} />}
               </div>
             ) : (
@@ -214,7 +236,7 @@ export default function App() {
             <div className="playback-right"><button className={muted ? "subtle-icon muted" : "subtle-icon"} onClick={() => setMuted(!muted)}><Volume2 size={17} /></button><button className="subtle-icon"><Gauge size={17} /></button></div>
           </div>
           <section className="timeline">
-            <div className="timeline-header"><div className="timeline-title"><span>Timeline</span><span className="timeline-duration">{durationLabel}</span></div><div className="timeline-actions"><button className="subtle-icon"><Undo2 size={15} /></button><button className="subtle-icon"><Redo2 size={15} /></button><button className="subtle-icon"><Scissors size={15} /></button><button className="zoom-button">−</button><span>100%</span><button className="zoom-button">+</button></div></div>
+            <div className="timeline-header"><div className="timeline-title"><span>Timeline</span><span className="timeline-duration">{durationLabel}</span></div><div className="timeline-actions"><button className="subtle-icon"><Undo2 size={15} /></button><button className="subtle-icon"><Redo2 size={15} /></button><button className="subtle-icon" onClick={splitSelectedClip} disabled={!selected || selected.kind !== "video"} title="Split selected clip at preview position"><Scissors size={15} /></button><button className="zoom-button">−</button><span>100%</span><button className="zoom-button">+</button></div></div>
             <div className="ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
             <div className="track-row"><div className="track-label"><Film size={15} /><span>Video</span></div><div className="track-content">
               {clips.length ? clips.map((clip) => (
@@ -224,7 +246,7 @@ export default function App() {
               )) : <button className="track-placeholder" onClick={() => fileInput.current?.click()}><Plus size={15} /> Add a video or image</button>}
             </div></div>
             <div className="track-row secondary-track"><div className="track-label"><AudioLines size={15} /><span>Audio</span></div><div className="track-content"><button className="track-placeholder audio-placeholder" onClick={() => { setActiveTab("Audio"); }}><Plus size={14} /> Add audio</button></div></div>
-            <div className="timeline-footnote">Tip: Select a video and adjust its Start point and End point in the Inspector to trim it.</div>
+            <div className="timeline-footnote">Tip: Trim clips in the Inspector. Play the preview, then use the scissors button to split the selected video at the current position.</div>
           </section>
         </section>
 
