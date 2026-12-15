@@ -44,7 +44,7 @@ export default function App() {
   const [clips, setClips] = useState<MediaClip[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);\n  const [timelineTime, setTimelineTime] = useState(0);
   const [dragId, setDragId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("Media");
   const [projectName, setProjectName] = useState("Untitled project");
@@ -60,7 +60,7 @@ export default function App() {
   const [flipHorizontal, setFlipHorizontal] = useState(false);
   const previewTransform = `rotate(${rotation}deg) scale(${scale * (flipHorizontal ? -1 : 1)}, ${scale})`;
   const fileInput = useRef<HTMLInputElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);\n  const videoTrackRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const audioRef = useRef<HTMLAudioElement>(null);
   const mixContextRef = useRef<AudioContext | null>(null);
   const mixSourcesRef = useRef<AudioBufferSourceNode[]>([]);
@@ -295,14 +295,8 @@ export default function App() {
       }
     }));
 
-    const activeVideo = selected?.kind === "video" && from >= selected.timelineStart && from < selected.timelineStart + selected.duration ? selected : null;
-    if (activeVideo && videoRef.current) {
-      const offset = activeVideo.trimStart + (from - activeVideo.timelineStart);
-      videoRef.current.currentTime = Math.min(activeVideo.trimEnd, offset);
-      videoRef.current.playbackRate = playbackRate;
-      await videoRef.current.play().catch(() => undefined);
-    }
     timelineClockRef.current = from;
+    setTimelineTime(from);
     setPlaying(true);
     let last = performance.now();
     const tick = (now: number) => {
@@ -310,6 +304,18 @@ export default function App() {
       last = now;
       timelineClockRef.current = Math.min(totalDuration, timelineClockRef.current + delta);
       const cursor = timelineClockRef.current;
+      setTimelineTime(cursor);
+      clips.filter((clip) => clip.kind === "video").forEach((clip) => {
+        const video = videoTrackRefs.current[clip.id];
+        const active = cursor >= clip.timelineStart && cursor < clip.timelineStart + clip.duration;
+        if (!video) return;
+        if (active) {
+          const sourceTime = Math.min(clip.trimEnd, clip.trimStart + cursor - clip.timelineStart);
+          if (Math.abs(video.currentTime - sourceTime) > 0.35) video.currentTime = sourceTime;
+          video.playbackRate = playbackRate;
+          if (video.paused) void video.play().catch(() => undefined);
+        } else if (!video.paused) video.pause();
+      });
       if (selected && cursor >= selected.timelineStart && cursor < selected.timelineStart + selected.duration) {
         setCurrentTime(Math.min(selected.trimEnd, selected.trimStart + cursor - selected.timelineStart));
       }
@@ -319,6 +325,7 @@ export default function App() {
       }
       mixFrameRef.current = requestAnimationFrame(tick);
     };
+    tick(performance.now());
     mixFrameRef.current = requestAnimationFrame(tick);
   };
 
@@ -521,13 +528,39 @@ export default function App() {
         <section className="editor-main">
           <div className="preview-toolbar"><span>Preview</span><div className="preview-tools"><span>Fit</span><ChevronDown size={13} /><button className="subtle-icon"><Maximize2 size={15} /></button></div></div>
           <div className="preview-stage">
-            {selected ? (
-              <div className="preview-frame">
-                {selected.kind === "video" ? (
-                  <video ref={videoRef} key={selected.id} src={selected.url} style={{ transform: previewTransform }} muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; applyClipVolume(selected, time); if (mixFrameRef.current !== null) { setCurrentTime(time); } else if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; advanceToNextClip(); } else setCurrentTime(time); }} onEnded={() => { if (mixFrameRef.current === null) advanceToNextClip(); }} />
-                ) : selected.kind === "audio" ? <div className="audio-preview"><Music2 size={42} /><strong>{selected.name}</strong><audio ref={audioRef} src={selected.url} controls muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; applyClipVolume(selected, time); if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; advanceToNextClip(); } else setCurrentTime(time); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} /></div> : <img src={selected.url} alt={selected.name} style={{ transform: previewTransform }} />}
-                {overlayText && selected.kind !== "audio" && <div className="preview-text-overlay" style={{ fontSize: `${overlaySize}px`, color: overlayColor }}>{overlayText}</div>}
+            {clips.some((clip) => clip.kind === "video") ? (
+              <div className="preview-frame video-composition">
+                {clips.filter((clip) => clip.kind === "video").sort((a, b) => (a.trackIndex ?? 0) - (b.trackIndex ?? 0)).map((clip) => {
+                  const active = playing
+                    ? timelineTime >= clip.timelineStart && timelineTime < clip.timelineStart + clip.duration
+                    : selected?.id === clip.id;
+                  return <video
+                    key={clip.id}
+                    ref={(node) => { videoTrackRefs.current[clip.id] = node; if (selected?.id === clip.id) videoRef.current = node; }}
+                    src={clip.url}
+                    muted
+                    playsInline
+                    preload="auto"
+                    onLoadedMetadata={(e) => {
+                      const actual = e.currentTarget.duration;
+                      if (Number.isFinite(actual) && actual > 0 && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10) {
+                        setClips((items) => items.map((item) => item.id === clip.id ? { ...item, sourceDuration: actual, trimEnd: actual, duration: actual } : item));
+                      }
+                    }}
+                    style={{
+                      transform: selected?.id === clip.id ? previewTransform : undefined,
+                      zIndex: clip.trackIndex + 1,
+                      opacity: active ? 1 : 0,
+                      pointerEvents: active ? "auto" : "none"
+                    }}
+                  />;
+                })}
+                {overlayText && <div className="preview-text-overlay" style={{ fontSize: `${overlaySize}px`, color: overlayColor }}>{overlayText}</div>}
               </div>
+            ) : selected?.kind === "audio" ? (
+              <div className="preview-frame"><div className="audio-preview"><Music2 size={42} /><strong>{selected.name}</strong><audio ref={audioRef} src={selected.url} controls muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; applyClipVolume(selected, time); if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; advanceToNextClip(); } else setCurrentTime(time); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} /></div></div>
+            ) : selected?.kind === "image" ? (
+              <div className="preview-frame"><img src={selected.url} alt={selected.name} style={{ transform: previewTransform }} />{overlayText && <div className="preview-text-overlay" style={{ fontSize: `${overlaySize}px`, color: overlayColor }}>{overlayText}</div>}</div>
             ) : (
               <div className="preview-empty"><div className="preview-empty-icon"><Film size={30} /></div><h2>Your story starts here</h2><p>Import videos or images to begin editing</p><button className="primary-button" onClick={() => fileInput.current?.click()}><Plus size={16} /> Add media</button></div>
             )}
