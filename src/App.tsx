@@ -1,0 +1,221 @@
+import { ChangeEvent, DragEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AudioLines, ChevronDown, Clapperboard, Crop, Film, FolderOpen, Gauge,
+  ImagePlus, Layers3, Maximize2, Music2, Pause, Play, Plus, Scissors,
+  Settings2, Sparkles, Type, Undo2, Redo2, Volume2, WandSparkles, X
+} from "lucide-react";
+
+type MediaClip = {
+  id: string;
+  name: string;
+  url: string;
+  kind: "video" | "image";
+  duration: number;
+  file: File;
+};
+
+const formatTime = (seconds: number) => {
+  if (!Number.isFinite(seconds)) return "00:00";
+  const mins = Math.floor(seconds / 60).toString().padStart(2, "0");
+  const secs = Math.floor(seconds % 60).toString().padStart(2, "0");
+  return `${mins}:${secs}`;
+};
+
+export default function App() {
+  const [clips, setClips] = useState<MediaClip[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("Media");
+  const [projectName, setProjectName] = useState("Untitled project");
+  const [renaming, setRenaming] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  const selected = clips.find((clip) => clip.id === selectedId) ?? null;
+  const totalDuration = useMemo(
+    () => clips.reduce((sum, clip) => sum + clip.duration, 0),
+    [clips]
+  );
+  const selectedIndex = clips.findIndex((clip) => clip.id === selectedId);
+
+  useEffect(() => {
+    return () => clips.forEach((clip) => URL.revokeObjectURL(clip.url));
+  }, []);
+
+  useEffect(() => {
+    setPlaying(false);
+    setCurrentTime(0);
+    if (videoRef.current) videoRef.current.currentTime = 0;
+  }, [selectedId]);
+
+  const addFiles = (files: FileList | File[]) => {
+    const incoming = Array.from(files).filter((file) =>
+      file.type.startsWith("video/") || file.type.startsWith("image/")
+    );
+    const created = incoming.map((file) => ({
+      id: crypto.randomUUID(),
+      name: file.name,
+      url: URL.createObjectURL(file),
+      kind: file.type.startsWith("video/") ? "video" as const : "image" as const,
+      duration: file.type.startsWith("video/") ? 10 : 5,
+      file,
+    }));
+    setClips((previous) => {
+      const next = [...previous, ...created];
+      if (!selectedId && created.length) setSelectedId(created[0].id);
+      return next;
+    });
+  };
+
+  const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files) addFiles(event.target.files);
+    event.target.value = "";
+  };
+
+  const removeClip = (id: string) => {
+    const clip = clips.find((item) => item.id === id);
+    if (clip) URL.revokeObjectURL(clip.url);
+    const next = clips.filter((item) => item.id !== id);
+    setClips(next);
+    if (selectedId === id) setSelectedId(next[0]?.id ?? null);
+  };
+
+  const reorder = (targetId: string) => {
+    if (!dragId || dragId === targetId) return;
+    setClips((items) => {
+      const from = items.findIndex((item) => item.id === dragId);
+      const to = items.findIndex((item) => item.id === targetId);
+      if (from < 0 || to < 0) return items;
+      const next = [...items];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+    setDragId(null);
+  };
+
+  const togglePlayback = async () => {
+    if (!selected || selected.kind !== "video" || !videoRef.current) return;
+    if (playing) {
+      videoRef.current.pause();
+      setPlaying(false);
+    } else {
+      try {
+        await videoRef.current.play();
+        setPlaying(true);
+      } catch {
+        setPlaying(false);
+      }
+    }
+  };
+
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
+  };
+
+  const durationLabel = totalDuration ? formatTime(totalDuration) : "00:00";
+
+  return (
+    <div className="app-shell" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+      <header className="topbar">
+        <div className="brand"><div className="brand-mark"><Clapperboard size={19} /></div><span>Next<span className="brand-accent">Cut</span></span></div>
+        <div className="top-divider" />
+        <button className="project-title" onClick={() => setRenaming(true)}>
+          {renaming ? <input autoFocus value={projectName} onChange={(e) => setProjectName(e.target.value)} onBlur={() => setRenaming(false)} onKeyDown={(e) => e.key === "Enter" && setRenaming(false)} /> : <>{projectName}<ChevronDown size={14} /></>}
+        </button>
+        <div className="top-spacer" />
+        <button className="icon-button" title="Undo"><Undo2 size={17} /></button>
+        <button className="icon-button" title="Redo"><Redo2 size={17} /></button>
+        <button className="settings-button"><Settings2 size={16} /> Settings</button>
+        <button className="export-button" onClick={() => alert("Export is coming in a later NextCut milestone.")}>Export <ChevronDown size={15} /></button>
+      </header>
+
+      <main className="workspace">
+        <aside className="left-panel">
+          <div className="panel-tabs">
+            {[
+              { name: "Media", icon: Film },
+              { name: "Audio", icon: Music2 },
+              { name: "Text", icon: Type },
+              { name: "Effects", icon: Sparkles },
+            ].map(({ name, icon: Icon }) => (
+              <button key={name} className={activeTab === name ? "panel-tab active" : "panel-tab"} onClick={() => setActiveTab(name)}>
+                <Icon size={18} /><span>{name}</span>
+              </button>
+            ))}
+          </div>
+          <div className="panel-content">
+            <div className="section-heading"><h3>{activeTab}</h3><button className="subtle-icon" onClick={() => fileInput.current?.click()}><Plus size={17} /></button></div>
+            {activeTab === "Media" ? (
+              <>
+                <button className="import-card" onClick={() => fileInput.current?.click()}>
+                  <div className="import-icon"><FolderOpen size={22} /></div>
+                  <strong>Import media</strong>
+                  <span>Videos and images from your device</span>
+                  <small>Browse files</small>
+                </button>
+                <input ref={fileInput} type="file" accept="video/*,image/*" multiple hidden onChange={handleFiles} />
+                <div className="media-heading"><span>Project media</span><span>{clips.length} files</span></div>
+                {clips.length ? <div className="media-grid">{clips.map((clip) => (
+                  <button className={selectedId === clip.id ? "media-item chosen" : "media-item"} key={clip.id} onClick={() => setSelectedId(clip.id)}>
+                    <div className="media-thumb">{clip.kind === "video" ? <video src={clip.url} muted /> : <img src={clip.url} alt="" />}<span className="media-kind">{clip.kind === "video" ? <Film size={12} /> : <ImagePlus size={12} />}</span></div>
+                    <span className="media-name">{clip.name}</span>
+                  </button>
+                ))}</div> : <div className="empty-media">Your imported files will appear here.</div>}
+              </>
+            ) : (
+              <div className="coming-soon"><div className="coming-icon"><WandSparkles size={22} /></div><strong>{activeTab} tools</strong><p>This workspace is being built. Import media first to get started.</p></div>
+            )}
+          </div>
+          <div className="storage-note"><Layers3 size={15} /><span>Media stays on this device for now</span></div>
+        </aside>
+
+        <section className="editor-main">
+          <div className="preview-toolbar"><span>Preview</span><div className="preview-tools"><span>Fit</span><ChevronDown size={13} /><button className="subtle-icon"><Maximize2 size={15} /></button></div></div>
+          <div className="preview-stage">
+            {selected ? (
+              <div className="preview-frame">
+                {selected.kind === "video" ? (
+                  <video ref={videoRef} key={selected.id} src={selected.url} muted={muted} onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)} onEnded={() => setPlaying(false)} />
+                ) : <img src={selected.url} alt={selected.name} />}
+              </div>
+            ) : (
+              <div className="preview-empty"><div className="preview-empty-icon"><Film size={30} /></div><h2>Your story starts here</h2><p>Import videos or images to begin editing</p><button className="primary-button" onClick={() => fileInput.current?.click()}><Plus size={16} /> Add media</button></div>
+            )}
+          </div>
+          <div className="playback-bar">
+            <div className="playback-left"><button className="round-play" onClick={togglePlayback} disabled={!selected || selected.kind !== "video"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button><span className="time-readout">{formatTime(currentTime)} <i>/</i> {selected ? formatTime(selected.duration) : "00:00"}</span></div>
+            <div className="playback-center"><button className="subtle-icon" onClick={() => { if (videoRef.current) videoRef.current.currentTime = 0; setCurrentTime(0); }}><Undo2 size={16} /></button><span>{selectedIndex >= 0 ? `Clip ${selectedIndex + 1} of ${clips.length}` : "No clip selected"}</span></div>
+            <div className="playback-right"><button className={muted ? "subtle-icon muted" : "subtle-icon"} onClick={() => setMuted(!muted)}><Volume2 size={17} /></button><button className="subtle-icon"><Gauge size={17} /></button></div>
+          </div>
+          <section className="timeline">
+            <div className="timeline-header"><div className="timeline-title"><span>Timeline</span><span className="timeline-duration">{durationLabel}</span></div><div className="timeline-actions"><button className="subtle-icon"><Undo2 size={15} /></button><button className="subtle-icon"><Redo2 size={15} /></button><button className="subtle-icon"><Scissors size={15} /></button><button className="zoom-button">−</button><span>100%</span><button className="zoom-button">+</button></div></div>
+            <div className="ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
+            <div className="track-row"><div className="track-label"><Film size={15} /><span>Video</span></div><div className="track-content">
+              {clips.length ? clips.map((clip) => (
+                <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip selected" : "timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px` }}>
+                  <div className="clip-thumb">{clip.kind === "video" ? <video src={clip.url} muted /> : <img src={clip.url} alt="" />}</div><div className="clip-info"><span>{clip.name}</span><small>{formatTime(clip.duration)}</small></div><button className="clip-remove" onClick={(e) => { e.stopPropagation(); removeClip(clip.id); }} title="Remove clip"><X size={12} /></button>
+                </div>
+              )) : <button className="track-placeholder" onClick={() => fileInput.current?.click()}><Plus size={15} /> Add a video or image</button>}
+            </div></div>
+            <div className="track-row secondary-track"><div className="track-label"><AudioLines size={15} /><span>Audio</span></div><div className="track-content"><button className="track-placeholder audio-placeholder" onClick={() => { setActiveTab("Audio"); }}><Plus size={14} /> Add audio</button></div></div>
+            <div className="timeline-footnote">Tip: Drag clips to rearrange them. Select a clip to preview it.</div>
+          </section>
+        </section>
+
+        <aside className="right-panel">
+          <div className="inspector-heading"><h3>Inspector</h3><Settings2 size={17} /></div>
+          {selected ? (
+            <div className="inspector-content"><div className="inspector-preview">{selected.kind === "video" ? <video src={selected.url} muted /> : <img src={selected.url} alt="" />}</div><div className="inspector-file"><span className="eyebrow">SELECTED CLIP</span><strong>{selected.name}</strong><small>{selected.kind === "video" ? "Video" : "Image"} · {formatTime(selected.duration)}</small></div><div className="inspector-divider" /><div className="property-row"><span>Duration</span><strong>{formatTime(selected.duration)}</strong></div><div className="property-row"><span>Position</span><strong>00:00</strong></div><div className="inspector-divider" /><div className="inspector-section-title">Quick actions</div><button className="inspector-action"><Crop size={16} /> Crop & resize <span>›</span></button><button className="inspector-action"><Gauge size={16} /> Speed <span>›</span></button><button className="inspector-action"><WandSparkles size={16} /> Adjust <span>›</span></button><button className="remove-button" onClick={() => removeClip(selected.id)}>Remove from timeline</button></div>
+          ) : <div className="inspector-empty"><Settings2 size={25} /><strong>No clip selected</strong><span>Select a clip to see its properties and editing options.</span></div>}
+          <div className="inspector-footer"><Sparkles size={15} /><span>AI editing tools are on the roadmap</span></div>
+        </aside>
+      </main>
+      <footer className="statusbar"><span><span className="status-dot" /> All changes are local in this preview</span><span>NextCut · Early build 0.1</span></footer>
+    </div>
+  );
+}
