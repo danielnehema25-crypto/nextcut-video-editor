@@ -59,6 +59,7 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const undoStack = useRef<MediaClip[][]>([]);
   const continuePlaybackRef = useRef(false);
+  const advancingClipRef = useRef(false);
   const redoStack = useRef<MediaClip[][]>([]);
   const [, refreshHistory] = useState(0);
   const saveHistory = (next: MediaClip[]) => {
@@ -101,6 +102,7 @@ export default function App() {
   useEffect(() => {
     const shouldContinue = continuePlaybackRef.current;
     continuePlaybackRef.current = false;
+    advancingClipRef.current = false;
     setPlaying(shouldContinue);
     const start = selected?.trimStart ?? 0;
     setCurrentTime(start);
@@ -191,9 +193,11 @@ export default function App() {
   };
 
   const advanceToNextClip = () => {
-    if (selectedIndex < 0) { setPlaying(false); return; }
+    if (advancingClipRef.current) return;
+    advancingClipRef.current = true;
+    if (selectedIndex < 0) { setPlaying(false); advancingClipRef.current = false; return; }
     const next = clips.slice(selectedIndex + 1).find((clip) => clip.kind !== "image");
-    if (!next) { setPlaying(false); continuePlaybackRef.current = false; return; }
+    if (!next) { setPlaying(false); continuePlaybackRef.current = false; advancingClipRef.current = false; return; }
     continuePlaybackRef.current = true;
     setSelectedId(next.id);
   };
