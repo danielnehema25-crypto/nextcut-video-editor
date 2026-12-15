@@ -80,3 +80,5 @@ button{color:inherit;cursor:pointer}
 .timeline-scrubber input{flex:1;min-width:80px;height:4px;accent-color:#a78bfa;cursor:pointer}
 .timeline-scrubber strong{min-width:36px;text-align:right;color:#d5c8f5;font-size:9px;font-variant-numeric:tabular-nums;font-weight:500}
 .timeline-actions button:disabled{opacity:.3;cursor:not-allowed}
+
+.icon-button:disabled,.timeline-actions .subtle-icon:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
