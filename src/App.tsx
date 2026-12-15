@@ -528,12 +528,30 @@ export default function App() {
         <section className="editor-main">
           <div className="preview-toolbar"><span>Preview</span><div className="preview-tools"><span>Fit</span><ChevronDown size={13} /><button className="subtle-icon"><Maximize2 size={15} /></button></div></div>
           <div className="preview-stage">
-            {clips.some((clip) => clip.kind === "video") ? (
+            {clips.some((clip) => clip.kind === "video" || clip.kind === "image") ? (
               <div className="preview-frame video-composition">
-                {clips.filter((clip) => clip.kind === "video").sort((a, b) => (a.trackIndex ?? 0) - (b.trackIndex ?? 0)).map((clip) => {
+                {clips.filter((clip) => clip.kind === "video" || clip.kind === "image").sort((a, b) => (a.trackIndex ?? 0) - (b.trackIndex ?? 0)).map((clip) => {
                   const active = playing
                     ? timelineTime >= clip.timelineStart && timelineTime < clip.timelineStart + clip.duration
                     : selected?.id === clip.id;
+                  if (clip.kind === "image") return <img
+                    key={clip.id}
+                    src={clip.url}
+                    alt={clip.name}
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      width: "100%",
+                      height: "100%",
+                      maxWidth: "100%",
+                      maxHeight: "100%",
+                      objectFit: "contain",
+                      transform: selected?.id === clip.id ? previewTransform : undefined,
+                      zIndex: clip.trackIndex + 1,
+                      opacity: active ? 1 : 0,
+                      pointerEvents: "none"
+                    }}
+                  />;
                   return <video
                     key={clip.id}
                     ref={(node) => { videoTrackRefs.current[clip.id] = node; if (selected?.id === clip.id) videoRef.current = node; }}
