@@ -334,7 +334,8 @@ export default function App() {
       stopTimelinePlayback();
       return;
     }
-    const from = timelineTime > 0 ? timelineTime : (selected ? Math.max(0, selected.timelineStart + currentTime - selected.trimStart) : 0);
+    const requestedFrom = timelineTime > 0 ? timelineTime : (selected ? Math.max(0, selected.timelineStart + currentTime - selected.trimStart) : 0);
+    const from = requestedFrom >= totalDuration ? 0 : requestedFrom;
     await startTimelinePlayback(from);
   };
 
