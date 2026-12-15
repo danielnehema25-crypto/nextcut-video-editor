@@ -34,6 +34,9 @@ export default function App() {
   const [projectName, setProjectName] = useState("Untitled project");
   const [renaming, setRenaming] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [overlayText, setOverlayText] = useState("");
+  const [overlaySize, setOverlaySize] = useState(32);
+  const [overlayColor, setOverlayColor] = useState("#ffffff");
   const fileInput = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -238,6 +241,17 @@ export default function App() {
                   </button>
                 ))}</div> : <div className="empty-media">Your imported files will appear here.</div>}
               </>
+            ) : activeTab === "Text" ? (
+              <div className="text-tools">
+                <label htmlFor="overlay-copy">Text overlay</label>
+                <textarea id="overlay-copy" value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="Type your title or caption..." rows={4} />
+                <div className="text-setting-label"><label htmlFor="overlay-size">Text size</label><strong>{overlaySize}px</strong></div>
+                <input id="overlay-size" type="range" min="16" max="64" value={overlaySize} onChange={(e) => setOverlaySize(Number(e.target.value))} />
+                <label htmlFor="overlay-color">Text colour</label>
+                <input id="overlay-color" type="color" value={overlayColor} onChange={(e) => setOverlayColor(e.target.value)} />
+                <button className="clear-overlay" onClick={() => setOverlayText("")}>Clear text</button>
+                <p className="text-tool-note">Your text appears over the selected video or image preview.</p>
+              </div>
             ) : (
               <div className="coming-soon"><div className="coming-icon"><WandSparkles size={22} /></div><strong>{activeTab} tools</strong><p>This workspace is being built. Import media first to get started.</p></div>
             )}
@@ -253,6 +267,7 @@ export default function App() {
                 {selected.kind === "video" ? (
                   <video ref={videoRef} key={selected.id} src={selected.url} muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; setPlaying(false); } else setCurrentTime(time); }} onEnded={() => setPlaying(false)} />
                 ) : selected.kind === "audio" ? <div className="audio-preview"><Music2 size={42} /><strong>{selected.name}</strong><audio ref={audioRef} src={selected.url} controls onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; setPlaying(false); } else setCurrentTime(time); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} /></div> : <img src={selected.url} alt={selected.name} />}
+                {overlayText && selected.kind !== "audio" && <div className="preview-text-overlay" style={{ fontSize: `${overlaySize}px`, color: overlayColor }}>{overlayText}</div>}
               </div>
             ) : (
               <div className="preview-empty"><div className="preview-empty-icon"><Film size={30} /></div><h2>Your story starts here</h2><p>Import videos or images to begin editing</p><button className="primary-button" onClick={() => fileInput.current?.click()}><Plus size={16} /> Add media</button></div>
