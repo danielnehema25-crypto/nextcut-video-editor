@@ -75,3 +75,8 @@ button{color:inherit;cursor:pointer}
 .trim-label label{color:#aaa7b3}
 .trim-label strong{color:#d8cafa;font-size:10px;font-variant-numeric:tabular-nums}
 .trim-control input[type="range"]{width:100%;height:5px;accent-color:#a78bfa;cursor:pointer}
+
+.timeline-scrubber{height:28px;margin-left:77px;display:flex;align-items:center;gap:9px;padding:0 5px;color:#898693;font-size:9px;border-bottom:1px solid #292830}
+.timeline-scrubber input{flex:1;min-width:80px;height:4px;accent-color:#a78bfa;cursor:pointer}
+.timeline-scrubber strong{min-width:36px;text-align:right;color:#d5c8f5;font-size:9px;font-variant-numeric:tabular-nums;font-weight:500}
+.timeline-actions button:disabled{opacity:.3;cursor:not-allowed}
