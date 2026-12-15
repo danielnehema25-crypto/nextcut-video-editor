@@ -62,6 +62,10 @@ export default function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const mixContextRef = useRef<AudioContext | null>(null);
+  const mixSourcesRef = useRef<AudioBufferSourceNode[]>([]);
+  const mixFrameRef = useRef<number | null>(null);
+  const timelineClockRef = useRef(0);
   const undoStack = useRef<MediaClip[][]>([]);
   const continuePlaybackRef = useRef(false);
   const advancingClipRef = useRef(false);
@@ -239,23 +243,94 @@ export default function App() {
     setSelectedId(next.id);
   };
 
-  const togglePlayback = async () => {
-    const media = selected?.kind === "video" ? videoRef.current : selected?.kind === "audio" ? audioRef.current : null;
-    if (!selected || selected.kind === "image" || !media) return;
-    if (playing) {
-      media.pause();
-      setPlaying(false);
-    } else {
+  const stopTimelinePlayback = () => {
+    if (mixFrameRef.current !== null) cancelAnimationFrame(mixFrameRef.current);
+    mixFrameRef.current = null;
+    mixSourcesRef.current.forEach((source) => { try { source.stop(); } catch { /* already stopped */ } });
+    mixSourcesRef.current = [];
+    videoRef.current?.pause();
+    audioRef.current?.pause();
+    setPlaying(false);
+  };
+
+  const startTimelinePlayback = async (from: number) => {
+    if (!clips.length || from >= totalDuration) return;
+    const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const context = mixContextRef.current ?? new AudioContextClass();
+    mixContextRef.current = context;
+    if (context.state === "suspended") await context.resume();
+    mixSourcesRef.current.forEach((source) => { try { source.stop(); } catch { /* already stopped */ } });
+    mixSourcesRef.current = [];
+
+    const audioClips = clips.filter((clip) => clip.kind === "audio" && clip.timelineStart + clip.duration > from && clip.timelineStart < totalDuration);
+    await Promise.all(audioClips.map(async (clip) => {
       try {
-        if (media.currentTime < selected.trimStart || media.currentTime >= selected.trimEnd) {
-          media.currentTime = selected.trimStart;
+        const buffer = await context.decodeAudioData(await clip.file.arrayBuffer());
+        const elapsed = Math.max(0, from - clip.timelineStart);
+        const sourceOffset = clip.trimStart + elapsed;
+        const remaining = Math.max(0, clip.trimEnd - sourceOffset);
+        if (!remaining) return;
+        const delay = Math.max(0, clip.timelineStart - from);
+        const source = context.createBufferSource();
+        const gain = context.createGain();
+        source.buffer = buffer;
+        source.playbackRate.value = playbackRate;
+        const base = (clip.volume ?? 1) * audioVolume;
+        const startAt = context.currentTime + delay;
+        const fadeInRemaining = Math.max(0, (clip.fadeIn ?? 0) - elapsed);
+        const fadeOutStart = Math.max(0, remaining - (clip.fadeOut ?? 0));
+        gain.gain.setValueAtTime(base * (clip.fadeIn > 0 && elapsed < clip.fadeIn ? elapsed / clip.fadeIn : 1), startAt);
+        if (fadeInRemaining > 0) gain.gain.linearRampToValueAtTime(base, startAt + fadeInRemaining / playbackRate);
+        if (clip.fadeOut > 0 && fadeOutStart < remaining) {
+          gain.gain.setValueAtTime(base, startAt + fadeOutStart / playbackRate);
+          gain.gain.linearRampToValueAtTime(0, startAt + remaining / playbackRate);
         }
-        await media.play();
-        setPlaying(true);
-      } catch {
-        setPlaying(false);
+        source.connect(gain);
+        gain.connect(context.destination);
+        source.start(startAt, sourceOffset, remaining);
+        mixSourcesRef.current.push(source);
+      } catch (error) {
+        console.warn("Could not mix audio clip:", clip.name, error);
       }
+    }));
+
+    const activeVideo = selected?.kind === "video" && from >= selected.timelineStart && from < selected.timelineStart + selected.duration ? selected : null;
+    if (activeVideo && videoRef.current) {
+      const offset = activeVideo.trimStart + (from - activeVideo.timelineStart);
+      videoRef.current.currentTime = Math.min(activeVideo.trimEnd, offset);
+      videoRef.current.playbackRate = playbackRate;
+      await videoRef.current.play().catch(() => undefined);
     }
+    timelineClockRef.current = from;
+    setPlaying(true);
+    let last = performance.now();
+    const tick = (now: number) => {
+      const delta = Math.max(0, (now - last) / 1000) * playbackRate;
+      last = now;
+      timelineClockRef.current = Math.min(totalDuration, timelineClockRef.current + delta);
+      const cursor = timelineClockRef.current;
+      if (selected && cursor >= selected.timelineStart && cursor < selected.timelineStart + selected.duration) {
+        setCurrentTime(Math.min(selected.trimEnd, selected.trimStart + cursor - selected.timelineStart));
+      }
+      if (cursor >= totalDuration) {
+        stopTimelinePlayback();
+        return;
+      }
+      mixFrameRef.current = requestAnimationFrame(tick);
+    };
+    mixFrameRef.current = requestAnimationFrame(tick);
+  };
+
+  const togglePlayback = async () => {
+    if (playing) {
+      stopTimelinePlayback();
+      return;
+    }
+    const from = selected
+      ? Math.max(0, selected.timelineStart + currentTime - selected.trimStart)
+      : 0;
+    await startTimelinePlayback(from);
   };
 
   const seekSelectedClip = (value: number) => {
