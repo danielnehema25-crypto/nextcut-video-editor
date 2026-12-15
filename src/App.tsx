@@ -78,6 +78,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (videoRef.current) videoRef.current.playbackRate = playbackRate;
+    if (audioRef.current) audioRef.current.volume = audioVolume;
+  }, [playbackRate, audioVolume, selectedId]);
+
+  useEffect(() => {
     setPlaying(false);
     const start = selected?.trimStart ?? 0;
     setCurrentTime(start);
