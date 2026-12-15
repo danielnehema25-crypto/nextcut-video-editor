@@ -209,8 +209,8 @@ export default function App() {
             )}
           </div>
           <div className="playback-bar">
-            <div className="playback-left"><button className="round-play" onClick={togglePlayback} disabled={!selected || selected.kind !== "video"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button><span className="time-readout">{formatTime(currentTime)} <i>/</i> {selected ? formatTime(selected.duration) : "00:00"}</span></div>
-            <div className="playback-center"><button className="subtle-icon" onClick={() => { if (videoRef.current) videoRef.current.currentTime = 0; setCurrentTime(0); }}><Undo2 size={16} /></button><span>{selectedIndex >= 0 ? `Clip ${selectedIndex + 1} of ${clips.length}` : "No clip selected"}</span></div>
+            <div className="playback-left"><button className="round-play" onClick={togglePlayback} disabled={!selected || selected.kind !== "video"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button><span className="time-readout">{selected ? formatTime(Math.max(0, currentTime - selected.trimStart)) : "00:00"} <i>/</i> {selected ? formatTime(selected.duration) : "00:00"}</span></div>
+            <div className="playback-center"><button className="subtle-icon" onClick={() => { const start = selected?.trimStart ?? 0; if (videoRef.current) videoRef.current.currentTime = start; setCurrentTime(start); }}><Undo2 size={16} /></button><span>{selectedIndex >= 0 ? `Clip ${selectedIndex + 1} of ${clips.length}` : "No clip selected"}</span></div>
             <div className="playback-right"><button className={muted ? "subtle-icon muted" : "subtle-icon"} onClick={() => setMuted(!muted)}><Volume2 size={17} /></button><button className="subtle-icon"><Gauge size={17} /></button></div>
           </div>
           <section className="timeline">
