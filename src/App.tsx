@@ -36,6 +36,29 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const undoStack = useRef<MediaClip[][]>([]);
+  const redoStack = useRef<MediaClip[][]>([]);
+  const [, refreshHistory] = useState(0);
+  const saveHistory = (next: MediaClip[]) => {
+    undoStack.current = [...undoStack.current.slice(-49), clips];
+    redoStack.current = [];
+    setClips(next);
+    refreshHistory((value) => value + 1);
+  };
+  const undo = () => {
+    if (!undoStack.current.length) return;
+    redoStack.current = [...redoStack.current, clips];
+    setClips(undoStack.current[undoStack.current.length - 1]);
+    undoStack.current = undoStack.current.slice(0, -1);
+    refreshHistory((value) => value + 1);
+  };
+  const redo = () => {
+    if (!redoStack.current.length) return;
+    undoStack.current = [...undoStack.current, clips];
+    setClips(redoStack.current[redoStack.current.length - 1]);
+    redoStack.current = redoStack.current.slice(0, -1);
+    refreshHistory((value) => value + 1);
+  };
 
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
   const totalDuration = useMemo(
@@ -56,12 +79,13 @@ export default function App() {
   }, [selectedId]);
 
   const updateTrim = (id: string, edge: "start" | "end", value: number) => {
-    setClips((items) => items.map((clip) => {
+    const next = clips.map((clip) => {
       if (clip.id !== id) return clip;
       const nextStart = edge === "start" ? Math.min(value, clip.trimEnd - 0.1) : clip.trimStart;
       const nextEnd = edge === "end" ? Math.max(value, clip.trimStart + 0.1) : clip.trimEnd;
       return { ...clip, trimStart: nextStart, trimEnd: nextEnd, duration: nextEnd - nextStart };
-    }));
+    });
+    saveHistory(next);
     if (edge === "start" && videoRef.current) videoRef.current.currentTime = value;
     if (edge === "start") setCurrentTime(value);
   };
@@ -81,11 +105,8 @@ export default function App() {
       trimEnd: file.type.startsWith("video/") ? 10 : 5,
       file,
     }));
-    setClips((previous) => {
-      const next = [...previous, ...created];
-      if (!selectedId && created.length) setSelectedId(created[0].id);
-      return next;
-    });
+    if (!selectedId && created.length) setSelectedId(created[0].id);
+    if (created.length) saveHistory([...clips, ...created]);
   };
 
   const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
@@ -95,9 +116,7 @@ export default function App() {
 
   const removeClip = (id: string) => {
     const next = clips.filter((item) => item.id !== id);
-    const clip = clips.find((item) => item.id === id);
-    if (clip && !next.some((item) => item.url === clip.url)) URL.revokeObjectURL(clip.url);
-    setClips(next);
+    saveHistory(next);
     if (selectedId === id) setSelectedId(next[0]?.id ?? null);
   };
 
@@ -110,13 +129,11 @@ export default function App() {
     }
     const left: MediaClip = { ...selected, id: crypto.randomUUID(), trimEnd: splitPoint, duration: splitPoint - selected.trimStart };
     const right: MediaClip = { ...selected, id: crypto.randomUUID(), trimStart: splitPoint, duration: selected.trimEnd - splitPoint };
-    setClips((items) => {
-      const index = items.findIndex((item) => item.id === selected.id);
-      if (index < 0) return items;
-      const next = [...items];
-      next.splice(index, 1, left, right);
-      return next;
-    });
+    const index = clips.findIndex((item) => item.id === selected.id);
+    if (index < 0) return;
+    const next = [...clips];
+    next.splice(index, 1, left, right);
+    saveHistory(next);
     setSelectedId(right.id);
     setCurrentTime(splitPoint);
     setPlaying(false);
@@ -125,15 +142,14 @@ export default function App() {
 
   const reorder = (targetId: string) => {
     if (!dragId || dragId === targetId) return;
-    setClips((items) => {
-      const from = items.findIndex((item) => item.id === dragId);
-      const to = items.findIndex((item) => item.id === targetId);
-      if (from < 0 || to < 0) return items;
-      const next = [...items];
+    const from = clips.findIndex((item) => item.id === dragId);
+    const to = clips.findIndex((item) => item.id === targetId);
+    if (from >= 0 && to >= 0) {
+      const next = [...clips];
       const [moved] = next.splice(from, 1);
       next.splice(to, 0, moved);
-      return next;
-    });
+      saveHistory(next);
+    }
     setDragId(null);
   };
 
@@ -178,8 +194,8 @@ export default function App() {
           {renaming ? <input autoFocus value={projectName} onChange={(e) => setProjectName(e.target.value)} onBlur={() => setRenaming(false)} onKeyDown={(e) => e.key === "Enter" && setRenaming(false)} /> : <>{projectName}<ChevronDown size={14} /></>}
         </button>
         <div className="top-spacer" />
-        <button className="icon-button" title="Undo"><Undo2 size={17} /></button>
-        <button className="icon-button" title="Redo"><Redo2 size={17} /></button>
+        <button className="icon-button" title="Undo" onClick={undo} disabled={!undoStack.current.length}><Undo2 size={17} /></button>
+        <button className="icon-button" title="Redo" onClick={redo} disabled={!redoStack.current.length}><Redo2 size={17} /></button>
         <button className="settings-button"><Settings2 size={16} /> Settings</button>
         <button className="export-button" onClick={() => alert("Export is coming in a later NextCut milestone.")}>Export <ChevronDown size={15} /></button>
       </header>
@@ -243,7 +259,7 @@ export default function App() {
             <div className="playback-right"><button className={muted ? "subtle-icon muted" : "subtle-icon"} onClick={() => setMuted(!muted)}><Volume2 size={17} /></button><button className="subtle-icon"><Gauge size={17} /></button></div>
           </div>
           <section className="timeline">
-            <div className="timeline-header"><div className="timeline-title"><span>Timeline</span><span className="timeline-duration">{durationLabel}</span></div><div className="timeline-actions"><button className="subtle-icon"><Undo2 size={15} /></button><button className="subtle-icon"><Redo2 size={15} /></button><button className="subtle-icon" onClick={splitSelectedClip} disabled={!selected || selected.kind !== "video"} title="Split selected clip at preview position"><Scissors size={15} /></button><button className="zoom-button">−</button><span>100%</span><button className="zoom-button">+</button></div></div>
+            <div className="timeline-header"><div className="timeline-title"><span>Timeline</span><span className="timeline-duration">{durationLabel}</span></div><div className="timeline-actions"><button className="subtle-icon" onClick={undo} disabled={!undoStack.current.length} title="Undo"><Undo2 size={15} /></button><button className="subtle-icon" onClick={redo} disabled={!redoStack.current.length} title="Redo"><Redo2 size={15} /></button><button className="subtle-icon" onClick={splitSelectedClip} disabled={!selected || selected.kind !== "video"} title="Split selected clip at preview position"><Scissors size={15} /></button><button className="zoom-button">−</button><span>100%</span><button className="zoom-button">+</button></div></div>
             <div className="ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
             {selected?.kind === "video" && <div className="timeline-scrubber">
               <span>Playhead</span>
