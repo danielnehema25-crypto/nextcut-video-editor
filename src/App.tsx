@@ -276,7 +276,7 @@ export default function App() {
         const gain = context.createGain();
         source.buffer = buffer;
         source.playbackRate.value = playbackRate;
-        const base = (clip.volume ?? 1) * audioVolume;
+        const base = muted ? 0 : (clip.volume ?? 1) * audioVolume;
         const startAt = context.currentTime + delay;
         const fadeInRemaining = Math.max(0, (clip.fadeIn ?? 0) - elapsed);
         const fadeOutStart = Math.max(0, remaining - (clip.fadeOut ?? 0));
