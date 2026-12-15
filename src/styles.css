@@ -69,3 +69,9 @@ button{color:inherit;cursor:pointer}
 .statusbar{height:25px;flex-shrink:0;border-top:1px solid #2a2930;background:#151519;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#777581;font-size:9px}.statusbar>span:first-child{display:flex;align-items:center;gap:7px}.status-dot{width:6px;height:6px;border-radius:50%;background:#70c99a}
 @media(max-width:1050px){.workspace{grid-template-columns:210px minmax(350px,1fr)}.right-panel{display:none}}
 @media(max-width:700px){.app-shell{height:auto;min-height:100vh;overflow:visible}.topbar{padding:0 10px}.settings-button{display:none}.workspace{display:flex;flex-direction:column}.left-panel{order:2;border-right:0;border-top:1px solid #2b2a32;min-height:260px}.editor-main{order:1;min-height:620px}.right-panel{display:none}.preview-stage{min-height:300px}.timeline{height:220px}.project-title{font-size:11px}.statusbar{position:sticky;bottom:0}}
+
+.trim-control{margin:13px 0 15px}
+.trim-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;color:#aaa7b3;font-size:10px}
+.trim-label label{color:#aaa7b3}
+.trim-label strong{color:#d8cafa;font-size:10px;font-variant-numeric:tabular-nums}
+.trim-control input[type="range"]{width:100%;height:5px;accent-color:#a78bfa;cursor:pointer}
