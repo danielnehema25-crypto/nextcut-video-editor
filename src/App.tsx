@@ -58,6 +58,7 @@ export default function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const undoStack = useRef<MediaClip[][]>([]);
+  const continuePlaybackRef = useRef(false);
   const redoStack = useRef<MediaClip[][]>([]);
   const [, refreshHistory] = useState(0);
   const saveHistory = (next: MediaClip[]) => {
@@ -98,11 +99,19 @@ export default function App() {
   }, [playbackRate, audioVolume, selectedId]);
 
   useEffect(() => {
-    setPlaying(false);
+    const shouldContinue = continuePlaybackRef.current;
+    continuePlaybackRef.current = false;
+    setPlaying(shouldContinue);
     const start = selected?.trimStart ?? 0;
     setCurrentTime(start);
-    if (videoRef.current) videoRef.current.currentTime = start;
-    if (audioRef.current) audioRef.current.currentTime = start;
+    if (videoRef.current) {
+      videoRef.current.currentTime = start;
+      if (shouldContinue) void videoRef.current.play().catch(() => setPlaying(false));
+    }
+    if (audioRef.current) {
+      audioRef.current.currentTime = start;
+      if (shouldContinue) void audioRef.current.play().catch(() => setPlaying(false));
+    }
   }, [selectedId]);
 
   const updateTrim = (id: string, edge: "start" | "end", value: number) => {
@@ -179,6 +188,14 @@ export default function App() {
       saveHistory(next);
     }
     setDragId(null);
+  };
+
+  const advanceToNextClip = () => {
+    if (selectedIndex < 0) { setPlaying(false); return; }
+    const next = clips.slice(selectedIndex + 1).find((clip) => clip.kind !== "image");
+    if (!next) { setPlaying(false); continuePlaybackRef.current = false; return; }
+    continuePlaybackRef.current = true;
+    setSelectedId(next.id);
   };
 
   const togglePlayback = async () => {
@@ -390,8 +407,8 @@ export default function App() {
             {selected ? (
               <div className="preview-frame">
                 {selected.kind === "video" ? (
-                  <video ref={videoRef} key={selected.id} src={selected.url} style={{ transform: previewTransform }} muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; setPlaying(false); } else setCurrentTime(time); }} onEnded={() => setPlaying(false)} />
-                ) : selected.kind === "audio" ? <div className="audio-preview"><Music2 size={42} /><strong>{selected.name}</strong><audio ref={audioRef} src={selected.url} controls muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; setPlaying(false); } else setCurrentTime(time); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} /></div> : <img src={selected.url} alt={selected.name} style={{ transform: previewTransform }} />}
+                  <video ref={videoRef} key={selected.id} src={selected.url} style={{ transform: previewTransform }} muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; advanceToNextClip(); } else setCurrentTime(time); }} onEnded={advanceToNextClip} />
+                ) : selected.kind === "audio" ? <div className="audio-preview"><Music2 size={42} /><strong>{selected.name}</strong><audio ref={audioRef} src={selected.url} controls muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; advanceToNextClip(); } else setCurrentTime(time); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} /></div> : <img src={selected.url} alt={selected.name} style={{ transform: previewTransform }} />}
                 {overlayText && selected.kind !== "audio" && <div className="preview-text-overlay" style={{ fontSize: `${overlaySize}px`, color: overlayColor }}>{overlayText}</div>}
               </div>
             ) : (
