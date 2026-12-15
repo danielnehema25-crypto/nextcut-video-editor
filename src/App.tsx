@@ -203,6 +203,10 @@ export default function App() {
     if (clip.kind === "audio" && audioRef.current) audioRef.current.volume = Math.max(0, Math.min(1, volume));
   };
 
+  useEffect(() => {
+    if (selected && selected.kind !== "image") applyClipVolume(selected, currentTime);
+  }, [selectedId, audioVolume, currentTime, clips]);
+
   const moveSelectedTrack = (trackIndex: number) => {
     if (!selected) return;
     const next = clips.map((clip) => clip.id === selected.id ? { ...clip, trackIndex } : clip);
