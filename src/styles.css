@@ -82,3 +82,11 @@ button{color:inherit;cursor:pointer}
 .timeline-actions button:disabled{opacity:.3;cursor:not-allowed}
 
 .icon-button:disabled,.timeline-actions .subtle-icon:disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+
+.audio-file-thumb{height:100%;width:100%;display:grid;place-items:center;background:linear-gradient(135deg,#30253d,#242b3c);color:#c5a8ff}
+.audio-preview{width:min(440px,90%);display:flex;flex-direction:column;align-items:center;gap:18px;padding:30px;text-align:center;color:#c6aaff}
+.audio-preview strong{max-width:100%;overflow-wrap:anywhere;font-size:13px;color:#e7e1f2}
+.audio-preview audio{width:100%;max-width:360px;height:38px}
+.audio-timeline-clip{background:#20332f;border-color:#416e61}
+.audio-timeline-clip.selected{border-color:#86c9b1;box-shadow:0 0 0 1px #86c9b155}
+.audio-clip-icon{height:100%;width:40px;flex-shrink:0;display:grid;place-items:center;background:#29473e;color:#9de0c4}
