@@ -44,7 +44,8 @@ export default function App() {
   const [clips, setClips] = useState<MediaClip[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);\n  const [timelineTime, setTimelineTime] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [timelineTime, setTimelineTime] = useState(0);
   const [dragId, setDragId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("Media");
   const [projectName, setProjectName] = useState("Untitled project");
@@ -60,7 +61,8 @@ export default function App() {
   const [flipHorizontal, setFlipHorizontal] = useState(false);
   const previewTransform = `rotate(${rotation}deg) scale(${scale * (flipHorizontal ? -1 : 1)}, ${scale})`;
   const fileInput = useRef<HTMLInputElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);\n  const videoTrackRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoTrackRefs = useRef<Record<string, HTMLVideoElement | null>>({});
   const audioRef = useRef<HTMLAudioElement>(null);
   const mixContextRef = useRef<AudioContext | null>(null);
   const mixSourcesRef = useRef<AudioBufferSourceNode[]>([]);
