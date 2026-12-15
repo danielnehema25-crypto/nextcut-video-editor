@@ -42,7 +42,6 @@ export default function App() {
   const [rotation, setRotation] = useState(0);
   const [scale, setScale] = useState(1);
   const [flipHorizontal, setFlipHorizontal] = useState(false);
-  const projectInput = useRef<HTMLInputElement>(null);
   const previewTransform = `rotate(${rotation}deg) scale(${scale * (flipHorizontal ? -1 : 1)}, ${scale})`;
   const fileInput = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -308,7 +307,7 @@ export default function App() {
         <div className="top-spacer" />
         <button className="icon-button" title="Undo" onClick={undo} disabled={!undoStack.current.length}><Undo2 size={17} /></button>
         <button className="icon-button" title="Redo" onClick={redo} disabled={!redoStack.current.length}><Redo2 size={17} /></button>
-        <button className="settings-button" onClick={saveProject}>Save</button><button className="settings-button" onClick={loadProject}>Open</button><input ref={projectInput} type="file" accept=".nextcut" hidden />
+        <button className="settings-button" onClick={saveProject}>Save</button><button className="settings-button" onClick={loadProject}>Open</button>
         <button className="export-button" onClick={() => alert("Export is coming in a later NextCut milestone.")}>Export <ChevronDown size={15} /></button>
       </header>
 
