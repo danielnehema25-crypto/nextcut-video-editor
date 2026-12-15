@@ -89,6 +89,7 @@ export default function App() {
     });
     saveHistory(next);
     if (edge === "start" && videoRef.current) videoRef.current.currentTime = value;
+    if (edge === "start" && audioRef.current) audioRef.current.currentTime = value;
     if (edge === "start") setCurrentTime(value);
   };
 
@@ -265,7 +266,7 @@ export default function App() {
           <section className="timeline">
             <div className="timeline-header"><div className="timeline-title"><span>Timeline</span><span className="timeline-duration">{durationLabel}</span></div><div className="timeline-actions"><button className="subtle-icon" onClick={undo} disabled={!undoStack.current.length} title="Undo"><Undo2 size={15} /></button><button className="subtle-icon" onClick={redo} disabled={!redoStack.current.length} title="Redo"><Redo2 size={15} /></button><button className="subtle-icon" onClick={splitSelectedClip} disabled={!selected || selected.kind !== "video"} title="Split selected clip at preview position"><Scissors size={15} /></button><button className="zoom-button">−</button><span>100%</span><button className="zoom-button">+</button></div></div>
             <div className="ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
-            {selected?.kind === "video" && <div className="timeline-scrubber">
+            {selected && selected.kind !== "image" && <div className="timeline-scrubber">
               <span>Playhead</span>
               <input aria-label="Seek within selected clip" type="range" min={selected.trimStart} max={Math.max(selected.trimStart + 0.1, selected.trimEnd)} step="0.05" value={Math.min(selected.trimEnd, Math.max(selected.trimStart, currentTime))} onPointerDown={() => { if (videoRef.current) videoRef.current.pause(); setPlaying(false); }} onChange={(e) => seekSelectedClip(Number(e.target.value))} />
               <strong>{formatTime(Math.max(0, currentTime - selected.trimStart))}</strong>
