@@ -11,6 +11,7 @@ type MediaClip = {
   url: string;
   kind: "video" | "image" | "audio";
   trackIndex: number;
+  timelineStart: number;
   volume: number;
   fadeIn: number;
   fadeOut: number;
@@ -89,7 +90,7 @@ export default function App() {
 
   const selected = clips.find((clip) => clip.id === selectedId) ?? null;
   const totalDuration = useMemo(
-    () => clips.reduce((sum, clip) => sum + clip.duration, 0),
+    () => clips.reduce((end, clip) => Math.max(end, (clip.timelineStart ?? 0) + clip.duration), 0),
     [clips]
   );
   const selectedIndex = clips.findIndex((clip) => clip.id === selectedId);
@@ -137,12 +138,14 @@ export default function App() {
     const incoming = Array.from(files).filter((file) =>
       file.type.startsWith("video/") || file.type.startsWith("image/") || file.type.startsWith("audio/")
     );
+    let appendAt = clips.reduce((end, clip) => Math.max(end, (clip.timelineStart ?? 0) + clip.duration), 0);
     const created = incoming.map((file) => ({
       id: crypto.randomUUID(),
       name: file.name,
       url: URL.createObjectURL(file),
       kind: file.type.startsWith("video/") ? "video" as const : file.type.startsWith("audio/") ? "audio" as const : "image" as const,
       trackIndex: 0,
+      timelineStart: appendAt,
       volume: 1,
       fadeIn: 0,
       fadeOut: 0,
@@ -151,7 +154,7 @@ export default function App() {
       trimStart: 0,
       trimEnd: file.type.startsWith("image/") ? 5 : 10,
       file,
-    }));
+    })).map((clip) => { const placed = { ...clip, timelineStart: appendAt }; appendAt += clip.duration; return placed; });
     if (!selectedId && created.length) setSelectedId(created[0].id);
     if (created.length) saveHistory([...clips, ...created]);
   };
@@ -175,7 +178,7 @@ export default function App() {
       return;
     }
     const left: MediaClip = { ...selected, id: crypto.randomUUID(), trimEnd: splitPoint, duration: splitPoint - selected.trimStart };
-    const right: MediaClip = { ...selected, id: crypto.randomUUID(), trimStart: splitPoint, duration: selected.trimEnd - splitPoint };
+    const right: MediaClip = { ...selected, id: crypto.randomUUID(), trimStart: splitPoint, timelineStart: (selected.timelineStart ?? 0) + (splitPoint - selected.trimStart), duration: selected.trimEnd - splitPoint };
     const index = clips.findIndex((item) => item.id === selected.id);
     if (index < 0) return;
     const next = [...clips];
@@ -294,7 +297,7 @@ export default function App() {
         name: projectName,
         settings: { rotation, scale, flipHorizontal, overlayText, overlaySize, overlayColor, playbackRate, audioVolume, muted },
         clips: await Promise.all(clips.map(async (clip) => ({
-          id: clip.id, name: clip.name, kind: clip.kind, volume: clip.volume ?? 1,
+          id: clip.id, name: clip.name, kind: clip.kind, timelineStart: clip.timelineStart ?? 0, volume: clip.volume ?? 1,
           fadeIn: clip.fadeIn ?? 0, fadeOut: clip.fadeOut ?? 0,
           duration: clip.duration, sourceDuration: clip.sourceDuration,
           trimStart: clip.trimStart, trimEnd: clip.trimEnd, trackIndex: clip.trackIndex ?? 0,
@@ -330,7 +333,7 @@ export default function App() {
       clips.forEach((clip) => URL.revokeObjectURL(clip.url));
       const restored: MediaClip[] = payload.clips.map((clip: any) => {
         const file = new File([clip.blob], clip.name, { type: clip.blob.type || "application/octet-stream" });
-        return { ...clip, trackIndex: clip.trackIndex ?? 0, volume: clip.volume ?? 1, fadeIn: clip.fadeIn ?? 0, fadeOut: clip.fadeOut ?? 0, file, url: URL.createObjectURL(file) };
+        return { ...clip, trackIndex: clip.trackIndex ?? 0, timelineStart: clip.timelineStart ?? 0, volume: clip.volume ?? 1, fadeIn: clip.fadeIn ?? 0, fadeOut: clip.fadeOut ?? 0, file, url: URL.createObjectURL(file) };
       });
       undoStack.current = [];
       redoStack.current = [];
@@ -472,7 +475,7 @@ export default function App() {
                 <div className="track-label"><Film size={15} /><span>Video {trackIndex + 1}</span></div>
                 <div className="track-content">
                   {clips.filter((clip) => clip.kind !== "audio" && (clip.trackIndex ?? 0) === trackIndex).map((clip) => (
-                    <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip selected" : "timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px` }}>
+                    <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip selected" : "timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px`, marginLeft: `${(clip.timelineStart ?? 0) * 13}px` }}>
                       <div className="clip-thumb">{clip.kind === "video" ? <video src={clip.url} muted /> : <img src={clip.url} alt="" />}</div><div className="clip-info"><span>{clip.name}</span><small>{formatTime(clip.duration)}</small></div><button className="clip-remove" onClick={(e) => { e.stopPropagation(); removeClip(clip.id); }} title="Remove clip"><X size={12} /></button>
                     </div>
                   ))}
@@ -485,7 +488,7 @@ export default function App() {
                 <div className="track-label"><AudioLines size={15} /><span>Audio {trackIndex + 1}</span></div>
                 <div className="track-content">
                   {clips.filter((clip) => clip.kind === "audio" && (clip.trackIndex ?? 0) === trackIndex).map((clip) => (
-                    <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip audio-timeline-clip selected" : "timeline-clip audio-timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px` }}>
+                    <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip audio-timeline-clip selected" : "timeline-clip audio-timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px`, marginLeft: `${(clip.timelineStart ?? 0) * 13}px` }}>
                       <div className="audio-clip-icon"><Music2 size={17} /></div><div className="clip-info"><span>{clip.name}</span><small>{formatTime(clip.duration)}</small></div><button className="clip-remove" onClick={(e) => { e.stopPropagation(); removeClip(clip.id); }} title="Remove audio"><X size={12} /></button>
                     </div>
                   ))}
@@ -500,7 +503,7 @@ export default function App() {
         <aside className="right-panel">
           <div className="inspector-heading"><h3>Inspector</h3><Settings2 size={17} /></div>
           {selected ? (
-            <div className="inspector-content"><div className="inspector-preview">{selected.kind === "video" ? <video src={selected.url} muted /> : selected.kind === "image" ? <img src={selected.url} alt="" /> : <Music2 size={28} />}</div><div className="inspector-file"><span className="eyebrow">SELECTED CLIP</span><strong>{selected.name}</strong><small>{selected.kind === "video" ? "Video" : selected.kind === "audio" ? "Audio" : "Image"} · {formatTime(selected.duration)}</small></div><div className="inspector-divider" /><div className="property-row"><span>Clip length</span><strong>{formatTime(selected.duration)}</strong></div><div className="property-row"><span>Original length</span><strong>{formatTime(selected.sourceDuration)}</strong></div>{selected.kind !== "image" && <><div className="trim-control"><div className="trim-label"><label htmlFor="trim-start">Start point</label><strong>{formatTime(selected.trimStart)}</strong></div><input id="trim-start" type="range" min="0" max={Math.max(0.1, selected.trimEnd - 0.1)} step="0.1" value={selected.trimStart} onChange={(e) => updateTrim(selected.id, "start", Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="trim-end">End point</label><strong>{formatTime(selected.trimEnd)}</strong></div><input id="trim-end" type="range" min={Math.min(selected.sourceDuration, selected.trimStart + 0.1)} max={selected.sourceDuration} step="0.1" value={selected.trimEnd} onChange={(e) => updateTrim(selected.id, "end", Number(e.target.value))} /></div></>}<div className="inspector-divider" />{selected.kind !== "image" && <><div className="inspector-divider" /><div className="inspector-section-title">Clip audio</div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-volume">Volume</label><strong>{Math.round((selected.volume ?? 1) * 100)}%</strong></div><input id="clip-volume" type="range" min="0" max="1" step="0.01" value={selected.volume ?? 1} onChange={(e) => updateSelectedAudio("volume", Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-fade-in">Fade in</label><strong>{(selected.fadeIn ?? 0).toFixed(1)}s</strong></div><input id="clip-fade-in" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={Math.min(selected.fadeIn ?? 0, selected.duration / 2)} onChange={(e) => updateSelectedAudio("fadeIn", Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-fade-out">Fade out</label><strong>{(selected.fadeOut ?? 0).toFixed(1)}s</strong></div><input id="clip-fade-out" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={Math.min(selected.fadeOut ?? 0, selected.duration / 2)} onChange={(e) => updateSelectedAudio("fadeOut", Number(e.target.value))} /></div><p className="text-tool-note">Applied to this clip's sound during preview.</p></>}<div className="inspector-section-title">Timeline track</div><div className="track-picker">{[0, 1, 2].map((track) => <button key={track} className={(selected.trackIndex ?? 0) === track ? "active" : ""} onClick={() => moveSelectedTrack(track)}>{selected.kind === "audio" ? "Audio" : "Video"} {track + 1}</button>)}</div><div className="inspector-section-title">Quick actions</div><div className="transform-tools"><div className="inspector-section-title">Transform & crop</div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-rotation">Rotation</label><strong>{rotation}°</strong></div><input id="clip-rotation" type="range" min="-180" max="180" step="1" value={rotation} onChange={(e) => setRotation(Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-scale">Scale</label><strong>{Math.round(scale * 100)}%</strong></div><input id="clip-scale" type="range" min="0.5" max="2.5" step="0.05" value={scale} onChange={(e) => setScale(Number(e.target.value))} /></div><div className="transform-buttons"><button onClick={() => setRotation((value) => (value + 90) % 360)}>Rotate 90°</button><button onClick={() => setFlipHorizontal((value) => !value)}>Flip horizontal</button><button onClick={() => { setRotation(0); setScale(1); setFlipHorizontal(false); }}>Reset</button></div></div>{selected.kind === "video" && <div className="trim-control speed-control"><div className="trim-label"><label htmlFor="clip-speed">Playback speed</label><strong>{playbackRate.toFixed(2)}×</strong></div><input id="clip-speed" type="range" min="0.25" max="2" step="0.05" value={playbackRate} onChange={(e) => { const rate = Number(e.target.value); setPlaybackRate(rate); if (videoRef.current) videoRef.current.playbackRate = rate; }} /><div className="speed-presets">{[0.5, 1, 1.5, 2].map((rate) => <button key={rate} className={playbackRate === rate ? "active" : ""} onClick={() => { setPlaybackRate(rate); if (videoRef.current) videoRef.current.playbackRate = rate; }}>{rate}×</button>)}</div></div>}<button className="inspector-action"><WandSparkles size={16} /> Adjust <span>›</span></button><button className="remove-button" onClick={() => removeClip(selected.id)}>Remove from timeline</button></div>
+            <div className="inspector-content"><div className="inspector-preview">{selected.kind === "video" ? <video src={selected.url} muted /> : selected.kind === "image" ? <img src={selected.url} alt="" /> : <Music2 size={28} />}</div><div className="inspector-file"><span className="eyebrow">SELECTED CLIP</span><strong>{selected.name}</strong><small>{selected.kind === "video" ? "Video" : selected.kind === "audio" ? "Audio" : "Image"} · {formatTime(selected.duration)}</small></div><div className="inspector-divider" /><div className="property-row"><span>Clip length</span><strong>{formatTime(selected.duration)}</strong></div><div className="property-row"><span>Original length</span><strong>{formatTime(selected.sourceDuration)}</strong></div>{selected.kind !== "image" && <><div className="trim-control"><div className="trim-label"><label htmlFor="trim-start">Start point</label><strong>{formatTime(selected.trimStart)}</strong></div><input id="trim-start" type="range" min="0" max={Math.max(0.1, selected.trimEnd - 0.1)} step="0.1" value={selected.trimStart} onChange={(e) => updateTrim(selected.id, "start", Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="trim-end">End point</label><strong>{formatTime(selected.trimEnd)}</strong></div><input id="trim-end" type="range" min={Math.min(selected.sourceDuration, selected.trimStart + 0.1)} max={selected.sourceDuration} step="0.1" value={selected.trimEnd} onChange={(e) => updateTrim(selected.id, "end", Number(e.target.value))} /></div></>}<div className="inspector-divider" />{selected.kind !== "image" && <><div className="inspector-divider" /><div className="inspector-section-title">Clip audio</div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-volume">Volume</label><strong>{Math.round((selected.volume ?? 1) * 100)}%</strong></div><input id="clip-volume" type="range" min="0" max="1" step="0.01" value={selected.volume ?? 1} onChange={(e) => updateSelectedAudio("volume", Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-fade-in">Fade in</label><strong>{(selected.fadeIn ?? 0).toFixed(1)}s</strong></div><input id="clip-fade-in" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={Math.min(selected.fadeIn ?? 0, selected.duration / 2)} onChange={(e) => updateSelectedAudio("fadeIn", Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-fade-out">Fade out</label><strong>{(selected.fadeOut ?? 0).toFixed(1)}s</strong></div><input id="clip-fade-out" type="range" min="0" max={Math.min(10, selected.duration / 2)} step="0.1" value={Math.min(selected.fadeOut ?? 0, selected.duration / 2)} onChange={(e) => updateSelectedAudio("fadeOut", Number(e.target.value))} /></div><p className="text-tool-note">Applied to this clip's sound during preview.</p></>}<div className="inspector-divider" /><div className="inspector-section-title">Timeline position</div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-position">Start time</label><strong>{formatTime(selected.timelineStart ?? 0)}</strong></div><input id="clip-position" type="range" min="0" max={Math.max(60, totalDuration + 30)} step="0.1" value={selected.timelineStart ?? 0} onChange={(e) => { const start = Number(e.target.value); saveHistory(clips.map((clip) => clip.id === selected.id ? { ...clip, timelineStart: start } : clip)); }} /></div><div className="inspector-section-title">Timeline track</div><div className="track-picker">{[0, 1, 2].map((track) => <button key={track} className={(selected.trackIndex ?? 0) === track ? "active" : ""} onClick={() => moveSelectedTrack(track)}>{selected.kind === "audio" ? "Audio" : "Video"} {track + 1}</button>)}</div><div className="inspector-section-title">Quick actions</div><div className="transform-tools"><div className="inspector-section-title">Transform & crop</div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-rotation">Rotation</label><strong>{rotation}°</strong></div><input id="clip-rotation" type="range" min="-180" max="180" step="1" value={rotation} onChange={(e) => setRotation(Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="clip-scale">Scale</label><strong>{Math.round(scale * 100)}%</strong></div><input id="clip-scale" type="range" min="0.5" max="2.5" step="0.05" value={scale} onChange={(e) => setScale(Number(e.target.value))} /></div><div className="transform-buttons"><button onClick={() => setRotation((value) => (value + 90) % 360)}>Rotate 90°</button><button onClick={() => setFlipHorizontal((value) => !value)}>Flip horizontal</button><button onClick={() => { setRotation(0); setScale(1); setFlipHorizontal(false); }}>Reset</button></div></div>{selected.kind === "video" && <div className="trim-control speed-control"><div className="trim-label"><label htmlFor="clip-speed">Playback speed</label><strong>{playbackRate.toFixed(2)}×</strong></div><input id="clip-speed" type="range" min="0.25" max="2" step="0.05" value={playbackRate} onChange={(e) => { const rate = Number(e.target.value); setPlaybackRate(rate); if (videoRef.current) videoRef.current.playbackRate = rate; }} /><div className="speed-presets">{[0.5, 1, 1.5, 2].map((rate) => <button key={rate} className={playbackRate === rate ? "active" : ""} onClick={() => { setPlaybackRate(rate); if (videoRef.current) videoRef.current.playbackRate = rate; }}>{rate}×</button>)}</div></div>}<button className="inspector-action"><WandSparkles size={16} /> Adjust <span>›</span></button><button className="remove-button" onClick={() => removeClip(selected.id)}>Remove from timeline</button></div>
           ) : <div className="inspector-empty"><Settings2 size={25} /><strong>No clip selected</strong><span>Select a clip to see its properties and editing options.</span></div>}
           <div className="inspector-footer"><Sparkles size={15} /><span>AI editing tools are on the roadmap</span></div>
         </aside>
