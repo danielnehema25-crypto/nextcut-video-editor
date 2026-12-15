@@ -42,6 +42,7 @@ export default function App() {
   const [rotation, setRotation] = useState(0);
   const [scale, setScale] = useState(1);
   const [flipHorizontal, setFlipHorizontal] = useState(false);
+  const projectInput = useRef<HTMLInputElement>(null);
   const previewTransform = `rotate(${rotation}deg) scale(${scale * (flipHorizontal ? -1 : 1)}, ${scale})`;
   const fileInput = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -220,6 +221,75 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleShortcut);
   }, [selectedId, playing, clips, currentTime]);
 
+
+  const saveProject = async () => {
+    if (!clips.length) { alert("Import some media before saving your project."); return; }
+    try {
+      const payload = {
+        name: projectName,
+        clips: await Promise.all(clips.map(async (clip) => ({
+          id: clip.id, name: clip.name, kind: clip.kind,
+          duration: clip.duration, sourceDuration: clip.sourceDuration,
+          trimStart: clip.trimStart, trimEnd: clip.trimEnd,
+          blob: clip.file,
+        }))),
+      };
+      const request = indexedDB.open("nextcut-projects", 1);
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        request.onupgradeneeded = () => request.result.createObjectStore("projects");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("projects", "readwrite");
+        tx.objectStore("projects").put(payload, "autosave");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+      alert("Project saved on this device.");
+    } catch (error) {
+      console.error(error);
+      alert("Could not save this project. Check available device storage.");
+    }
+  };
+
+  const loadProject = async () => {
+    try {
+      const request = indexedDB.open("nextcut-projects", 1);
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        request.onupgradeneeded = () => request.result.createObjectStore("projects");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const payload = await new Promise<any>((resolve, reject) => {
+        const tx = db.transaction("projects", "readonly");
+        const get = tx.objectStore("projects").get("autosave");
+        get.onsuccess = () => resolve(get.result);
+        get.onerror = () => reject(get.error);
+      });
+      db.close();
+      if (!payload?.clips?.length) { alert("No saved NextCut project was found on this device."); return; }
+      clips.forEach((clip) => URL.revokeObjectURL(clip.url));
+      const restored: MediaClip[] = payload.clips.map((clip: any) => {
+        const file = new File([clip.blob], clip.name, { type: clip.blob.type || "application/octet-stream" });
+        return { ...clip, file, url: URL.createObjectURL(file) };
+      });
+      undoStack.current = [];
+      redoStack.current = [];
+      setClips(restored);
+      setSelectedId(restored[0]?.id ?? null);
+      setProjectName(payload.name || "Untitled project");
+      setCurrentTime(restored[0]?.trimStart ?? 0);
+      setPlaying(false);
+      refreshHistory((value) => value + 1);
+      alert("Saved project loaded.");
+    } catch (error) {
+      console.error(error);
+      alert("Could not load the saved project.");
+    }
+  };
+
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
@@ -238,7 +308,7 @@ export default function App() {
         <div className="top-spacer" />
         <button className="icon-button" title="Undo" onClick={undo} disabled={!undoStack.current.length}><Undo2 size={17} /></button>
         <button className="icon-button" title="Redo" onClick={redo} disabled={!redoStack.current.length}><Redo2 size={17} /></button>
-        <button className="settings-button"><Settings2 size={16} /> Settings</button>
+        <button className="settings-button" onClick={saveProject}>Save</button><button className="settings-button" onClick={loadProject}>Open</button><input ref={projectInput} type="file" accept=".nextcut" hidden />
         <button className="export-button" onClick={() => alert("Export is coming in a later NextCut milestone.")}>Export <ChevronDown size={15} /></button>
       </header>
 
