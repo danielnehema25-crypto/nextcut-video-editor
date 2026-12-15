@@ -226,6 +226,7 @@ export default function App() {
     try {
       const payload = {
         name: projectName,
+        settings: { rotation, scale, flipHorizontal, overlayText, overlaySize, overlayColor, playbackRate, audioVolume, muted },
         clips: await Promise.all(clips.map(async (clip) => ({
           id: clip.id, name: clip.name, kind: clip.kind,
           duration: clip.duration, sourceDuration: clip.sourceDuration,
@@ -279,6 +280,17 @@ export default function App() {
       setClips(restored);
       setSelectedId(restored[0]?.id ?? null);
       setProjectName(payload.name || "Untitled project");
+      if (payload.settings) {
+        setRotation(payload.settings.rotation ?? 0);
+        setScale(payload.settings.scale ?? 1);
+        setFlipHorizontal(payload.settings.flipHorizontal ?? false);
+        setOverlayText(payload.settings.overlayText ?? "");
+        setOverlaySize(payload.settings.overlaySize ?? 32);
+        setOverlayColor(payload.settings.overlayColor ?? "#ffffff");
+        setPlaybackRate(payload.settings.playbackRate ?? 1);
+        setAudioVolume(payload.settings.audioVolume ?? 1);
+        setMuted(payload.settings.muted ?? false);
+      }
       setCurrentTime(restored[0]?.trimStart ?? 0);
       setPlaying(false);
       refreshHistory((value) => value + 1);
