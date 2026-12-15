@@ -110,3 +110,6 @@ button{color:inherit;cursor:pointer}
 .speed-presets{display:flex;gap:6px;margin-top:10px}
 .speed-presets button{flex:1;padding:6px 2px;border:1px solid #393642;border-radius:4px;background:#292831;color:#aaa7b3;font-size:9px}
 .speed-presets button.active{border-color:#9b7bf4;background:#302840;color:#d6c6ff}
+
+
+.transform-tools{margin:14px 0 10px;padding:11px 9px;background:#201f26;border:1px solid #34313e;border-radius:7px}.transform-tools .inspector-section-title{margin:0 0 10px}.transform-buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.transform-buttons button{padding:7px 5px;border:1px solid #403b4b;border-radius:5px;background:#292631;color:#c8bfd8;font-size:9px}.transform-buttons button:last-child{grid-column:1/-1;color:#d7c7ff;border-color:#66518f}
