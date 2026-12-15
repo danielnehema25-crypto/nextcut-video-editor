@@ -266,7 +266,16 @@ export default function App() {
                   </button>
                 ))}</div> : <div className="empty-media">Your imported files will appear here.</div>}
               </>
-            ) : activeTab === "Audio" ? (\n              <div className="text-tools audio-tools">\n                <button className="import-card" onClick={() => fileInput.current?.click()}><div className="import-icon"><Music2 size={22} /></div><strong>Import audio</strong><span>Music, sound effects or voice recordings</span><small>Browse audio files</small></button>\n                <div className="text-setting-label"><label htmlFor="audio-volume">Preview volume</label><strong>{Math.round(audioVolume * 100)}%</strong></div>\n                <input id="audio-volume" type="range" min="0" max="1" step="0.01" value={audioVolume} onChange={(e) => setAudioVolume(Number(e.target.value))} />\n                <p className="text-tool-note">Volume changes apply to the selected audio clip during preview.</p>\n                <div className="media-heading"><span>Audio clips</span><span>{clips.filter((clip) => clip.kind === "audio").length}</span></div>\n                {clips.filter((clip) => clip.kind === "audio").map((clip) => <button key={clip.id} className={selectedId === clip.id ? "audio-library-item chosen" : "audio-library-item"} onClick={() => setSelectedId(clip.id)}><Music2 size={15} /><span>{clip.name}</span></button>)}\n              </div>\n            ) : activeTab === "Text" ? (
+            ) : activeTab === "Audio" ? (
+              <div className="text-tools audio-tools">
+                <button className="import-card" onClick={() => fileInput.current?.click()}><div className="import-icon"><Music2 size={22} /></div><strong>Import audio</strong><span>Music, sound effects or voice recordings</span><small>Browse audio files</small></button>
+                <div className="text-setting-label"><label htmlFor="audio-volume">Preview volume</label><strong>{Math.round(audioVolume * 100)}%</strong></div>
+                <input id="audio-volume" type="range" min="0" max="1" step="0.01" value={audioVolume} onChange={(e) => setAudioVolume(Number(e.target.value))} />
+                <p className="text-tool-note">Volume changes apply to the selected audio clip during preview.</p>
+                <div className="media-heading"><span>Audio clips</span><span>{clips.filter((clip) => clip.kind === "audio").length}</span></div>
+                {clips.filter((clip) => clip.kind === "audio").map((clip) => <button key={clip.id} className={selectedId === clip.id ? "audio-library-item chosen" : "audio-library-item"} onClick={() => setSelectedId(clip.id)}><Music2 size={15} /><span>{clip.name}</span></button>)}
+              </div>
+            ) : activeTab === "Text" ? (
               <div className="text-tools">
                 <label htmlFor="overlay-copy">Text overlay</label>
                 <textarea id="overlay-copy" value={overlayText} onChange={(e) => setOverlayText(e.target.value)} placeholder="Type your title or caption..." rows={4} />
