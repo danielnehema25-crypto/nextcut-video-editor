@@ -9,7 +9,7 @@ type MediaClip = {
   id: string;
   name: string;
   url: string;
-  kind: "video" | "image";
+  kind: "video" | "image" | "audio";
   duration: number;
   sourceDuration: number;
   trimStart: number;
@@ -36,6 +36,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const undoStack = useRef<MediaClip[][]>([]);
   const redoStack = useRef<MediaClip[][]>([]);
   const [, refreshHistory] = useState(0);
@@ -76,6 +77,7 @@ export default function App() {
     const start = selected?.trimStart ?? 0;
     setCurrentTime(start);
     if (videoRef.current) videoRef.current.currentTime = start;
+    if (audioRef.current) audioRef.current.currentTime = start;
   }, [selectedId]);
 
   const updateTrim = (id: string, edge: "start" | "end", value: number) => {
@@ -92,17 +94,17 @@ export default function App() {
 
   const addFiles = (files: FileList | File[]) => {
     const incoming = Array.from(files).filter((file) =>
-      file.type.startsWith("video/") || file.type.startsWith("image/")
+      file.type.startsWith("video/") || file.type.startsWith("image/") || file.type.startsWith("audio/")
     );
     const created = incoming.map((file) => ({
       id: crypto.randomUUID(),
       name: file.name,
       url: URL.createObjectURL(file),
-      kind: file.type.startsWith("video/") ? "video" as const : "image" as const,
-      duration: file.type.startsWith("video/") ? 10 : 5,
-      sourceDuration: file.type.startsWith("video/") ? 10 : 5,
+      kind: file.type.startsWith("video/") ? "video" as const : file.type.startsWith("audio/") ? "audio" as const : "image" as const,
+      duration: file.type.startsWith("image/") ? 5 : 10,
+      sourceDuration: file.type.startsWith("image/") ? 5 : 10,
       trimStart: 0,
-      trimEnd: file.type.startsWith("video/") ? 10 : 5,
+      trimEnd: file.type.startsWith("image/") ? 5 : 10,
       file,
     }));
     if (!selectedId && created.length) setSelectedId(created[0].id);
@@ -154,16 +156,17 @@ export default function App() {
   };
 
   const togglePlayback = async () => {
-    if (!selected || selected.kind !== "video" || !videoRef.current) return;
+    const media = selected?.kind === "video" ? videoRef.current : selected?.kind === "audio" ? audioRef.current : null;
+    if (!selected || selected.kind === "image" || !media) return;
     if (playing) {
-      videoRef.current.pause();
+      media.pause();
       setPlaying(false);
     } else {
       try {
-        if (videoRef.current.currentTime < selected.trimStart || videoRef.current.currentTime >= selected.trimEnd) {
-          videoRef.current.currentTime = selected.trimStart;
+        if (media.currentTime < selected.trimStart || media.currentTime >= selected.trimEnd) {
+          media.currentTime = selected.trimStart;
         }
-        await videoRef.current.play();
+        await media.play();
         setPlaying(true);
       } catch {
         setPlaying(false);
@@ -172,9 +175,10 @@ export default function App() {
   };
 
   const seekSelectedClip = (value: number) => {
-    if (!selected || selected.kind !== "video") return;
+    if (!selected || selected.kind === "image") return;
     const safeTime = Math.min(selected.trimEnd, Math.max(selected.trimStart, value));
     if (videoRef.current) videoRef.current.currentTime = safeTime;
+    if (audioRef.current) audioRef.current.currentTime = safeTime;
     setCurrentTime(safeTime);
   };
 
@@ -221,14 +225,14 @@ export default function App() {
                 <button className="import-card" onClick={() => fileInput.current?.click()}>
                   <div className="import-icon"><FolderOpen size={22} /></div>
                   <strong>Import media</strong>
-                  <span>Videos and images from your device</span>
+                  <span>Videos, images and audio from your device</span>
                   <small>Browse files</small>
                 </button>
-                <input ref={fileInput} type="file" accept="video/*,image/*" multiple hidden onChange={handleFiles} />
+                <input ref={fileInput} type="file" accept="video/*,image/*,audio/*" multiple hidden onChange={handleFiles} />
                 <div className="media-heading"><span>Project media</span><span>{clips.length} files</span></div>
                 {clips.length ? <div className="media-grid">{clips.map((clip) => (
                   <button className={selectedId === clip.id ? "media-item chosen" : "media-item"} key={clip.id} onClick={() => setSelectedId(clip.id)}>
-                    <div className="media-thumb">{clip.kind === "video" ? <video src={clip.url} muted /> : <img src={clip.url} alt="" />}<span className="media-kind">{clip.kind === "video" ? <Film size={12} /> : <ImagePlus size={12} />}</span></div>
+                    <div className="media-thumb">{clip.kind === "video" ? <video src={clip.url} muted /> : clip.kind === "image" ? <img src={clip.url} alt="" /> : <div className="audio-file-thumb"><Music2 size={22} /></div>}<span className="media-kind">{clip.kind === "video" ? <Film size={12} /> : clip.kind === "audio" ? <Music2 size={12} /> : <ImagePlus size={12} />}</span></div>
                     <span className="media-name">{clip.name}</span>
                   </button>
                 ))}</div> : <div className="empty-media">Your imported files will appear here.</div>}
@@ -247,15 +251,15 @@ export default function App() {
               <div className="preview-frame">
                 {selected.kind === "video" ? (
                   <video ref={videoRef} key={selected.id} src={selected.url} muted={muted} onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; setPlaying(false); } else setCurrentTime(time); }} onEnded={() => setPlaying(false)} />
-                ) : <img src={selected.url} alt={selected.name} />}
+                ) : selected.kind === "audio" ? <div className="audio-preview"><Music2 size={42} /><strong>{selected.name}</strong><audio ref={audioRef} src={selected.url} controls onLoadedMetadata={(e) => { const actual = e.currentTarget.duration; if (Number.isFinite(actual) && actual > 0) setClips((items) => items.map((clip) => clip.id === selected.id && clip.sourceDuration === 10 && clip.trimStart === 0 && clip.trimEnd === 10 ? { ...clip, sourceDuration: actual, trimEnd: actual, duration: actual } : clip)); }} onTimeUpdate={(e) => { const time = e.currentTarget.currentTime; if (time >= selected.trimEnd) { e.currentTarget.pause(); e.currentTarget.currentTime = selected.trimEnd; setPlaying(false); } else setCurrentTime(time); }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} /></div> : <img src={selected.url} alt={selected.name} />}
               </div>
             ) : (
               <div className="preview-empty"><div className="preview-empty-icon"><Film size={30} /></div><h2>Your story starts here</h2><p>Import videos or images to begin editing</p><button className="primary-button" onClick={() => fileInput.current?.click()}><Plus size={16} /> Add media</button></div>
             )}
           </div>
           <div className="playback-bar">
-            <div className="playback-left"><button className="round-play" onClick={togglePlayback} disabled={!selected || selected.kind !== "video"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button><span className="time-readout">{selected ? formatTime(Math.max(0, currentTime - selected.trimStart)) : "00:00"} <i>/</i> {selected ? formatTime(selected.duration) : "00:00"}</span></div>
-            <div className="playback-center"><button className="subtle-icon" onClick={() => { const start = selected?.trimStart ?? 0; if (videoRef.current) videoRef.current.currentTime = start; setCurrentTime(start); }}><Undo2 size={16} /></button><span>{selectedIndex >= 0 ? `Clip ${selectedIndex + 1} of ${clips.length}` : "No clip selected"}</span></div>
+            <div className="playback-left"><button className="round-play" onClick={togglePlayback} disabled={!selected || selected.kind === "image"}>{playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}</button><span className="time-readout">{selected ? formatTime(Math.max(0, currentTime - selected.trimStart)) : "00:00"} <i>/</i> {selected ? formatTime(selected.duration) : "00:00"}</span></div>
+            <div className="playback-center"><button className="subtle-icon" onClick={() => { const start = selected?.trimStart ?? 0; if (videoRef.current) videoRef.current.currentTime = start; if (audioRef.current) audioRef.current.currentTime = start; setCurrentTime(start); }}><Undo2 size={16} /></button><span>{selectedIndex >= 0 ? `Clip ${selectedIndex + 1} of ${clips.length}` : "No clip selected"}</span></div>
             <div className="playback-right"><button className={muted ? "subtle-icon muted" : "subtle-icon"} onClick={() => setMuted(!muted)}><Volume2 size={17} /></button><button className="subtle-icon"><Gauge size={17} /></button></div>
           </div>
           <section className="timeline">
@@ -267,13 +271,13 @@ export default function App() {
               <strong>{formatTime(Math.max(0, currentTime - selected.trimStart))}</strong>
             </div>}
             <div className="track-row"><div className="track-label"><Film size={15} /><span>Video</span></div><div className="track-content">
-              {clips.length ? clips.map((clip) => (
+              {clips.filter((clip) => clip.kind !== "audio").length ? clips.filter((clip) => clip.kind !== "audio").map((clip) => (
                 <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip selected" : "timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px` }}>
                   <div className="clip-thumb">{clip.kind === "video" ? <video src={clip.url} muted /> : <img src={clip.url} alt="" />}</div><div className="clip-info"><span>{clip.name}</span><small>{formatTime(clip.duration)}</small></div><button className="clip-remove" onClick={(e) => { e.stopPropagation(); removeClip(clip.id); }} title="Remove clip"><X size={12} /></button>
                 </div>
               )) : <button className="track-placeholder" onClick={() => fileInput.current?.click()}><Plus size={15} /> Add a video or image</button>}
             </div></div>
-            <div className="track-row secondary-track"><div className="track-label"><AudioLines size={15} /><span>Audio</span></div><div className="track-content"><button className="track-placeholder audio-placeholder" onClick={() => { setActiveTab("Audio"); }}><Plus size={14} /> Add audio</button></div></div>
+            <div className="track-row secondary-track"><div className="track-label"><AudioLines size={15} /><span>Audio</span></div><div className="track-content">{clips.filter((clip) => clip.kind === "audio").length ? clips.filter((clip) => clip.kind === "audio").map((clip) => <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip audio-timeline-clip selected" : "timeline-clip audio-timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px` }}><div className="audio-clip-icon"><Music2 size={17} /></div><div className="clip-info"><span>{clip.name}</span><small>{formatTime(clip.duration)}</small></div><button className="clip-remove" onClick={(e) => { e.stopPropagation(); removeClip(clip.id); }} title="Remove audio"><X size={12} /></button></div>) : <button className="track-placeholder audio-placeholder" onClick={() => fileInput.current?.click()}><Plus size={14} /> Add audio</button>}</div></div>
             <div className="timeline-footnote">Tip: Trim clips in the Inspector. Play the preview, then use the scissors button to split the selected video at the current position.</div>
           </section>
         </section>
@@ -281,7 +285,7 @@ export default function App() {
         <aside className="right-panel">
           <div className="inspector-heading"><h3>Inspector</h3><Settings2 size={17} /></div>
           {selected ? (
-            <div className="inspector-content"><div className="inspector-preview">{selected.kind === "video" ? <video src={selected.url} muted /> : <img src={selected.url} alt="" />}</div><div className="inspector-file"><span className="eyebrow">SELECTED CLIP</span><strong>{selected.name}</strong><small>{selected.kind === "video" ? "Video" : "Image"} · {formatTime(selected.duration)}</small></div><div className="inspector-divider" /><div className="property-row"><span>Clip length</span><strong>{formatTime(selected.duration)}</strong></div><div className="property-row"><span>Original length</span><strong>{formatTime(selected.sourceDuration)}</strong></div>{selected.kind === "video" && <><div className="trim-control"><div className="trim-label"><label htmlFor="trim-start">Start point</label><strong>{formatTime(selected.trimStart)}</strong></div><input id="trim-start" type="range" min="0" max={Math.max(0.1, selected.trimEnd - 0.1)} step="0.1" value={selected.trimStart} onChange={(e) => updateTrim(selected.id, "start", Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="trim-end">End point</label><strong>{formatTime(selected.trimEnd)}</strong></div><input id="trim-end" type="range" min={Math.min(selected.sourceDuration, selected.trimStart + 0.1)} max={selected.sourceDuration} step="0.1" value={selected.trimEnd} onChange={(e) => updateTrim(selected.id, "end", Number(e.target.value))} /></div></>}<div className="inspector-divider" /><div className="inspector-section-title">Quick actions</div><button className="inspector-action"><Crop size={16} /> Crop & resize <span>›</span></button><button className="inspector-action"><Gauge size={16} /> Speed <span>›</span></button><button className="inspector-action"><WandSparkles size={16} /> Adjust <span>›</span></button><button className="remove-button" onClick={() => removeClip(selected.id)}>Remove from timeline</button></div>
+            <div className="inspector-content"><div className="inspector-preview">{selected.kind === "video" ? <video src={selected.url} muted /> : selected.kind === "image" ? <img src={selected.url} alt="" /> : <Music2 size={28} />}</div><div className="inspector-file"><span className="eyebrow">SELECTED CLIP</span><strong>{selected.name}</strong><small>{selected.kind === "video" ? "Video" : selected.kind === "audio" ? "Audio" : "Image"} · {formatTime(selected.duration)}</small></div><div className="inspector-divider" /><div className="property-row"><span>Clip length</span><strong>{formatTime(selected.duration)}</strong></div><div className="property-row"><span>Original length</span><strong>{formatTime(selected.sourceDuration)}</strong></div>{selected.kind !== "image" && <><div className="trim-control"><div className="trim-label"><label htmlFor="trim-start">Start point</label><strong>{formatTime(selected.trimStart)}</strong></div><input id="trim-start" type="range" min="0" max={Math.max(0.1, selected.trimEnd - 0.1)} step="0.1" value={selected.trimStart} onChange={(e) => updateTrim(selected.id, "start", Number(e.target.value))} /></div><div className="trim-control"><div className="trim-label"><label htmlFor="trim-end">End point</label><strong>{formatTime(selected.trimEnd)}</strong></div><input id="trim-end" type="range" min={Math.min(selected.sourceDuration, selected.trimStart + 0.1)} max={selected.sourceDuration} step="0.1" value={selected.trimEnd} onChange={(e) => updateTrim(selected.id, "end", Number(e.target.value))} /></div></>}<div className="inspector-divider" /><div className="inspector-section-title">Quick actions</div><button className="inspector-action"><Crop size={16} /> Crop & resize <span>›</span></button><button className="inspector-action"><Gauge size={16} /> Speed <span>›</span></button><button className="inspector-action"><WandSparkles size={16} /> Adjust <span>›</span></button><button className="remove-button" onClick={() => removeClip(selected.id)}>Remove from timeline</button></div>
           ) : <div className="inspector-empty"><Settings2 size={25} /><strong>No clip selected</strong><span>Select a clip to see its properties and editing options.</span></div>}
           <div className="inspector-footer"><Sparkles size={15} /><span>AI editing tools are on the roadmap</span></div>
         </aside>
