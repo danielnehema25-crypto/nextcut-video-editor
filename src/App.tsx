@@ -473,7 +473,7 @@ export default function App() {
             {[0, 1, 2].map((trackIndex) => (
               <div className="track-row" key={`video-track-${trackIndex}`}>
                 <div className="track-label"><Film size={15} /><span>Video {trackIndex + 1}</span></div>
-                <div className="track-content">
+                <div className="track-content" style={{ minWidth: `${Math.max(900, totalDuration * 13 + 100)}px` }}>
                   {clips.filter((clip) => clip.kind !== "audio" && (clip.trackIndex ?? 0) === trackIndex).map((clip) => (
                     <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip selected" : "timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px`, marginLeft: `${(clip.timelineStart ?? 0) * 13}px` }}>
                       <div className="clip-thumb">{clip.kind === "video" ? <video src={clip.url} muted /> : <img src={clip.url} alt="" />}</div><div className="clip-info"><span>{clip.name}</span><small>{formatTime(clip.duration)}</small></div><button className="clip-remove" onClick={(e) => { e.stopPropagation(); removeClip(clip.id); }} title="Remove clip"><X size={12} /></button>
@@ -486,7 +486,7 @@ export default function App() {
             {[0, 1, 2].map((trackIndex) => (
               <div className="track-row secondary-track" key={`audio-track-${trackIndex}`}>
                 <div className="track-label"><AudioLines size={15} /><span>Audio {trackIndex + 1}</span></div>
-                <div className="track-content">
+                <div className="track-content" style={{ minWidth: `${Math.max(900, totalDuration * 13 + 100)}px` }}>
                   {clips.filter((clip) => clip.kind === "audio" && (clip.trackIndex ?? 0) === trackIndex).map((clip) => (
                     <div key={clip.id} draggable onDragStart={() => setDragId(clip.id)} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.stopPropagation(); reorder(clip.id); }} onClick={() => setSelectedId(clip.id)} className={selectedId === clip.id ? "timeline-clip audio-timeline-clip selected" : "timeline-clip audio-timeline-clip"} style={{ width: `${Math.max(112, clip.duration * 13)}px`, marginLeft: `${(clip.timelineStart ?? 0) * 13}px` }}>
                       <div className="audio-clip-icon"><Music2 size={17} /></div><div className="clip-info"><span>{clip.name}</span><small>{formatTime(clip.duration)}</small></div><button className="clip-remove" onClick={(e) => { e.stopPropagation(); removeClip(clip.id); }} title="Remove audio"><X size={12} /></button>
@@ -496,7 +496,7 @@ export default function App() {
                 </div>
               </div>
             ))}
-            <div className="timeline-footnote">Tip: Trim clips in the Inspector. Play the preview, then use the scissors button to split the selected video at the current position.</div>
+            <div className="timeline-footnote">Clips now have shared timeline positions. Select a clip and adjust Start time in the Inspector to overlap or reposition it.</div>
           </section>
         </section>
 
